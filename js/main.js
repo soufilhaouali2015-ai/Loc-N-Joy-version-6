@@ -501,72 +501,131 @@
 
   const fleetGrid = $('#fleetGrid');
   const fleetEmpty = $('#fleetEmpty');
+  const byId = id => FLEET.find(v => v.id === id);
 
-  function mediaHTML(v, single) {
-    const list = single ? (v.imgs || []).slice(0, 1) : (v.imgs || []);
-    const imgs = list.map((src, i) =>
-      `<img class="card-img${i === 0 ? ' is-on' : ''}" src="${src}" alt="Location ${v.name} à Paris, ${v.catLabel.toLowerCase()}, photo ${i + 1}" loading="lazy">`).join('');
-    const dots = (!single && list.length > 1)
-      ? `<span class="car-dots" aria-hidden="true">${list.map((_, i) => `<i${i === 0 ? ' class="on"' : ''}></i>`).join('')}</span>`
-      : '';
-    return `
-      <div class="card-fallback" style="--c1:${v.c1};--c2:${v.c2}">${SIL[v.sil]}<span>${v.name}</span></div>${imgs}${dots}`;
+  /* ---- gammes, filtres et tri ---- */
+  const isBudget = v => v.specs.Caution === 'Sans caution';
+  // une boîte robotisée (Smart) se conduit sans embrayage : elle compte comme automatique
+  const isAuto = v => /^(Automatique|Robotisée)/.test(v.specs['Boîte']);
+  const FILTERS = [
+    ['all', 'Toutes', () => true],
+    ['premium', 'Premium', v => !isBudget(v)],
+    ['budget', 'Sans caution', isBudget],
+    ['auto', 'Automatique', isAuto],
+    ['manuelle', 'Manuelle', v => !isAuto(v)],
+  ];
+  const matches = (v, cat) => (FILTERS.find(f => f[0] === cat) || FILTERS[0])[2](v);
+  const GROUPS = [
+    { id: 'premium', num: '01', title: 'Citadine premium', sub: 'Boîte automatique · caution par simple empreinte bancaire', test: v => !isBudget(v) },
+    { id: 'budget', num: '02', title: 'Petit budget', sub: 'Sans caution · boîte manuelle ou robotisée', test: isBudget },
+  ];
+  const priceRange = list => {
+    const p = list.map(v => v.price), lo = Math.min(...p), hi = Math.max(...p);
+    return lo === hi ? `${lo} €/j` : `de ${lo} à ${hi} €/j`;
+  };
+  const ICON_PREV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICON_NEXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const two = n => String(n).padStart(2, '0');
+
+  /* ---- galerie photo : cartes (diaporama) et fiche (grande galerie) ---- */
+  function mediaHTML(v, mode) {
+    const list = v.imgs || [];
+    const slides = list.map((src, i) =>
+      `<img class="card-img" ${i === 0 ? `src="${src}"` : `data-src="${src}"`} alt="Location ${v.name} à Paris, ${v.catLabel.toLowerCase()}, photo ${i + 1}"${i === 0 && mode === 'card' ? ' loading="lazy"' : ''} draggable="false">`).join('');
+    const ui = list.length > 1 ? `
+      <button class="gal-arrow prev" type="button" aria-label="Photo précédente">${ICON_PREV}</button>
+      <button class="gal-arrow next" type="button" aria-label="Photo suivante">${ICON_NEXT}</button>
+      <span class="gal-count"><b>01</b> / ${two(list.length)}</span>
+      <span class="gal-bars">${list.map((_, i) => `<button type="button" aria-label="Voir la photo ${i + 1}"><i></i></button>`).join('')}</span>` : '';
+    return `<div class="card-fallback" style="--c1:${v.c1};--c2:${v.c2}">${SIL[v.sil]}<span>${v.name}</span></div>
+      <div class="gal-track">${slides}</div>${ui}`;
   }
 
-  function wireMedia(scope) {
-    $$('.card-img', scope).forEach(img => {
+  function gallery(media, opts = {}) {
+    const track = $('.gal-track', media);
+    let slides = $$('.card-img', track);
+    let idx = 0;
+    let manual = !opts.auto || RM;
+    if (manual) media.classList.add('is-manual');
+    const load = img => { if (img && img.dataset.src) { img.src = img.dataset.src; img.removeAttribute('data-src'); } };
+    const bars = () => $$('.gal-bars button', media);
+
+    function paint() {
+      track.style.transform = `translateX(${-idx * 100}%)`;
+      slides.forEach((s, i) => s.classList.toggle('is-on', i === idx));
+      bars().forEach((b, i) => {
+        b.classList.toggle('done', i < idx);
+        b.classList.toggle('on', i === idx);
+        b.setAttribute('aria-current', i === idx ? 'true' : 'false');
+      });
+      const on = bars()[idx] && $('i', bars()[idx]);
+      if (on) { on.style.animation = 'none'; void on.offsetWidth; on.style.animation = ''; }   // relance la barre
+      const c = $('.gal-count b', media);
+      if (c) c.textContent = two(idx + 1);
+      if (opts.onChange) opts.onChange(idx);
+    }
+    function go(n, byUser) {
+      if (slides.length < 2) return;
+      if (byUser && !manual) { manual = true; media.classList.add('is-manual'); }
+      idx = (n + slides.length) % slides.length;
+      load(slides[idx]); load(slides[(idx + 1) % slides.length]);
+      paint();
+    }
+    // la barre qui se remplit donne le tempo : quand elle est pleine, photo suivante
+    media.addEventListener('animationend', e => {
+      if (!manual && e.target.parentElement && e.target.parentElement.classList.contains('on')) go(idx + 1);
+    });
+    $$('.gal-bars button', media).forEach((b, i) => b.addEventListener('click', e => { e.stopPropagation(); go(i, true); }));
+    const prev = $('.gal-arrow.prev', media), next = $('.gal-arrow.next', media);
+    if (prev) prev.addEventListener('click', e => { e.stopPropagation(); go(idx - 1, true); });
+    if (next) next.addEventListener('click', e => { e.stopPropagation(); go(idx + 1, true); });
+
+    slides.forEach(img => {
       const done = () => img.classList.add('loaded');
-      const fail = () => {
-        const media = img.parentElement;
-        const wasOn = img.classList.contains('is-on');
-        img.remove();
-        const slides = $$('.card-img', media);
-        if (wasOn && slides.length) slides[0].classList.add('is-on');
-        const dc = $('.car-dots', media);
-        if (dc) {
-          if (slides.length < 2) dc.remove();
-          else dc.innerHTML = slides.map(sl => `<i${sl.classList.contains('is-on') ? ' class="on"' : ''}></i>`).join('');
-        }
-      };
       img.addEventListener('load', done);
-      img.addEventListener('error', fail);
+      img.addEventListener('error', () => {   // photo manquante : on la retire sans rien casser
+        const k = slides.indexOf(img);
+        img.remove();
+        const b = bars()[k]; if (b) b.remove();
+        slides = $$('.card-img', track);
+        const total = $('.gal-count', media);
+        if (total) total.innerHTML = `<b>${two(Math.min(idx, slides.length - 1) + 1)}</b> / ${two(slides.length)}`;
+        if (slides.length < 2) $$('.gal-arrow, .gal-count, .gal-bars', media).forEach(el => el.remove());
+        idx = Math.max(0, Math.min(idx, slides.length - 1));
+        paint();
+      });
       if (img.complete && img.naturalWidth > 0) done();
-      else if (img.complete && img.naturalWidth === 0) fail();
     });
+
+    if (opts.swipe) {   // glisser au doigt (fiche) : sur les cartes, le geste fait défiler la rangée
+      let x0 = null, y0 = 0;
+      media.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; });
+      media.addEventListener('pointerup', e => {
+        if (x0 === null) return;
+        const dx = e.clientX - x0, dy = e.clientY - y0;
+        x0 = null;
+        if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { media.dataset.swiped = '1'; go(idx + (dx < 0 ? 1 : -1), true); }
+      });
+    }
+    if (opts.auto) {   // pause hors écran ; on précharge la photo suivante quand la carte arrive
+      new IntersectionObserver(es => {
+        const vis = es[0].isIntersecting;
+        media.classList.toggle('is-paused', !vis);
+        if (vis) load(slides[(idx + 1) % slides.length]);
+      }, { threshold: 0.15 }).observe(media);
+    }
+    paint();
+    return { go, get index() { return idx; }, get count() { return slides.length; } };
   }
 
-  /* ---- diaporamas : défilement automatique, en pause hors écran ---- */
-  function initCarousels(scope) {
-    $$('.card-media', scope).forEach((media, mi) => {
-      if (media.dataset.carousel || $$('.card-img', media).length < 2) return;
-      media.dataset.carousel = '1';
-      let visible = false;
-      new IntersectionObserver(es => { visible = es[0].isIntersecting; }, { threshold: 0.15 }).observe(media);
-      setInterval(() => {
-        if (!visible || document.hidden || RM) return;
-        const slides = $$('.card-img', media);
-        if (slides.length < 2) return;
-        const cur = Math.max(0, slides.findIndex(sl => sl.classList.contains('is-on')));
-        let next = (cur + 1) % slides.length, guard = 0;
-        while (!slides[next].classList.contains('loaded') && guard++ < slides.length) {
-          next = (next + 1) % slides.length;
-        }
-        if (next === cur || !slides[next].classList.contains('loaded')) return;
-        slides.forEach((sl, i) => sl.classList.toggle('is-on', i === next));
-        $$('.car-dots i', media).forEach((d, i) => d.classList.toggle('on', i === next));
-      }, 3600 + (mi % 5) * 340);
-    });
-  }
-
-  function renderFleet() {
-    if (!fleetGrid) return;
-    fleetGrid.innerHTML = FLEET.map(v => `
+  function cardHTML(v, i) {
+    return `
       <article class="card" data-tilt data-id="${v.id}" data-cat="${v.cat}">
-        <div class="card-media">${mediaHTML(v)}
+        <div class="card-media" style="--dur:${(3.8 + (i % 4) * 0.35).toFixed(2)}s">${mediaHTML(v, 'card')}
           ${v.stamp ? `<span class="card-stamp${/V8|Légende|Sans caution/.test(v.stamp) ? ' red' : ''}">${v.stamp}</span>` : ''}
         </div>
         <div class="card-foot">
-          <h3>${v.name}</h3>
+          <h4>${v.name}</h4>
           <span class="card-cat">${v.catLabel}</span>
           <ul class="card-specs">${v.chips.map(c => `<li>${c}</li>`).join('')}</ul>
           <div class="card-price">
@@ -574,45 +633,109 @@
             <button class="card-more" data-open="${v.id}">Fiche &amp; réservation</button>
           </div>
         </div>
-      </article>`).join('');
-    wireMedia(fleetGrid);
-    initCarousels(fleetGrid);
+      </article>`;
+  }
+
+  function renderFleet() {
+    if (!fleetGrid) return;
+    let n = 0;
+    fleetGrid.innerHTML = GROUPS.map(g => {
+      const list = FLEET.filter(g.test);
+      return `
+      <section class="fleet-group is-${g.id}" data-group="${g.id}" aria-labelledby="grp-${g.id}">
+        <header class="group-head">
+          <span class="group-num">Gamme ${g.num}</span>
+          <h3 class="group-title" id="grp-${g.id}">${g.title}</h3>
+          <p class="group-sub">${g.sub}</p>
+          <span class="group-meta"><b class="group-n">${plural(list.length, 'voiture')}</b> · <span class="group-price">${priceRange(list)}</span></span>
+        </header>
+        <div class="fleet-row">${list.map(v => cardHTML(v, n++)).join('')}</div>
+        <p class="row-hint" aria-hidden="true">Glissez pour voir toutes les voitures <span>→</span></p>
+      </section>`;
+    }).join('');
+
+    $$('.card', fleetGrid).forEach(card => {
+      const v = byId(card.dataset.id);
+      const media = $('.card-media', card);
+      const gal = gallery(media, { auto: true });
+      // photo : sur ordinateur, un clic ouvre la fiche ; au doigt, gauche / droite change de photo, le centre ouvre la fiche
+      media.addEventListener('click', e => {
+        if (e.target.closest('button')) return;
+        const r = media.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+        if (TOUCH && gal.count > 1 && x < 0.3) return gal.go(gal.index - 1, true);
+        if (TOUCH && gal.count > 1 && x > 0.7) return gal.go(gal.index + 1, true);
+        openModal(v.id, gal.index);
+      });
+      $('.card-more', card).addEventListener('click', () => openModal(v.id, gal.index));
+    });
     wireTilt(fleetGrid);
-    $$('.card-more', fleetGrid).forEach(b => b.addEventListener('click', () => openModal(b.dataset.open)));
     $$('.card', fleetGrid).forEach((card, i) => {
       card.classList.add('is-entering');
       setTimeout(() => card.classList.remove('is-entering'), 60 + i * 55);
     });
+    renderFilters();
   }
 
-  /* ---------- filtres ---------- */
+  /* ---------- filtres et tri ---------- */
   let activeCat = 'all';
+  const filtersEl = $('#filters');
+  function renderFilters() {
+    if (!filtersEl) return;
+    filtersEl.innerHTML = FILTERS.map(([id, label, test]) =>
+      `<button class="chip${id === activeCat ? ' is-on' : ''}" data-cat="${id}" role="tab" aria-selected="${id === activeCat}">${label}<sup>${FLEET.filter(test).length}</sup></button>`).join('');
+    $$('.chip', filtersEl).forEach(chip => chip.addEventListener('click', () => applyFilter(chip.dataset.cat)));
+  }
   function applyFilter(cat) {
-    activeCat = cat;
+    activeCat = FILTERS.some(f => f[0] === cat) ? cat : 'all';
     $$('#filters .chip').forEach(c => {
-      const on = c.dataset.cat === cat;
+      const on = c.dataset.cat === activeCat;
       c.classList.toggle('is-on', on);
       c.setAttribute('aria-selected', on);
     });
     let visible = 0;
-    $$('.card', fleetGrid).forEach(card => {
-      const show = cat === 'all' || card.dataset.cat === cat;
-      if (show) visible++;
-      if (show && card.style.display === 'none') {
-        card.style.display = '';
-        card.classList.add('is-entering');
-        requestAnimationFrame(() => requestAnimationFrame(() => card.classList.remove('is-entering')));
-      } else if (!show) {
-        card.classList.add('is-hiding');
-        setTimeout(() => { if (card.classList.contains('is-hiding')) { card.style.display = 'none'; card.classList.remove('is-hiding'); } }, 260);
-      } else {
-        card.classList.remove('is-hiding');
+    $$('.fleet-group', fleetGrid).forEach(group => {
+      const shown = [];
+      $$('.card', group).forEach(card => {
+        const v = byId(card.dataset.id);
+        const show = matches(v, activeCat);
+        if (show) { shown.push(v); visible++; }
+        if (show && card.style.display === 'none') {
+          card.style.display = '';
+          card.classList.add('is-entering');
+          requestAnimationFrame(() => requestAnimationFrame(() => card.classList.remove('is-entering')));
+        } else if (!show) {
+          card.style.display = 'none';
+        }
+      });
+      group.hidden = !shown.length;
+      if (shown.length) {
+        $('.group-n', group).textContent = plural(shown.length, 'voiture');
+        $('.group-price', group).textContent = priceRange(shown);
       }
+      const row = $('.fleet-row', group);
+      if (row) row.scrollLeft = 0;
     });
-    fleetEmpty.hidden = visible > 0;
+    if (fleetEmpty) fleetEmpty.hidden = visible > 0;
   }
-  $$('#filters .chip').forEach(chip =>
-    chip.addEventListener('click', () => applyFilter(chip.dataset.cat)));
+  const sortEl = $('#fleetSort');
+  if (sortEl) sortEl.addEventListener('change', () => {
+    const mode = sortEl.value;
+    const rank = id => FLEET.findIndex(v => v.id === id);
+    $$('.fleet-row', fleetGrid).forEach(row => {
+      const cards = $$('.card', row).sort((a, b) => {
+        const va = byId(a.dataset.id), vb = byId(b.dataset.id);
+        if (mode === 'asc') return va.price - vb.price || rank(va.id) - rank(vb.id);
+        if (mode === 'desc') return vb.price - va.price || rank(va.id) - rank(vb.id);
+        return rank(va.id) - rank(vb.id);
+      });
+      cards.forEach(c => row.appendChild(c));
+      row.scrollLeft = 0;
+    });
+    // prix croissant : le petit budget passe en premier
+    const groups = $$('.fleet-group', fleetGrid);
+    const order = mode === 'asc' ? ['budget', 'premium'] : ['premium', 'budget'];
+    order.forEach(id => { const g = groups.find(x => x.dataset.group === id); if (g) fleetGrid.appendChild(g); });
+  });
 
   /* ---------- tilt 3D ---------- */
   function wireTilt(scope) {
@@ -713,13 +836,26 @@
   }
 
   /* ---------- modale véhicule + calculateur ---------- */
-  function openModal(id) {
+  let modalGal = null;
+  function openModal(id, start = 0) {
     const v = FLEET.find(x => x.id === id);
     if (!v || !modal) return;
     currentVehicle = v;
     lastFocus = document.activeElement;
-    $('#modalMedia').innerHTML = mediaHTML(v, true);
-    wireMedia($('#modalMedia'));
+    // grande galerie : photo principale (flèches, glisser, clavier) + miniatures
+    const imgs = v.imgs || [];
+    $('#modalMedia').innerHTML = `<div class="gal-main">${mediaHTML(v, 'modal')}</div>` + (imgs.length > 1
+      ? `<div class="gal-thumbs">${imgs.map((src, i) => `<button type="button" aria-label="Photo ${i + 1}"><img src="${src}" alt="" loading="lazy"></button>`).join('')}</div>` : '');
+    const thumbs = $$('.gal-thumbs button', modal);
+    modalGal = gallery($('.gal-main', modal), {
+      swipe: true,
+      onChange: i => thumbs.forEach((t, k) => {
+        t.classList.toggle('on', k === i);
+        if (k === i) { const row = t.parentElement; row.scrollTo({ left: t.offsetLeft - (row.clientWidth - t.offsetWidth) / 2, behavior: 'smooth' }); }
+      }),
+    });
+    thumbs.forEach((t, k) => t.addEventListener('click', () => modalGal.go(k, true)));
+    if (start) modalGal.go(start, true);
     $('#modalCat').textContent = v.catLabel;
     $('#modalTitle').textContent = v.name;
     $('#modalSpecs').innerHTML = Object.entries(v.specs)
@@ -754,7 +890,11 @@
     $('#calcOpts').innerHTML = extrasHTML('m-extra');
     $('#modalClose').addEventListener('click', closeModal);
     $('#modalBackdrop').addEventListener('click', closeModal);
-    window.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+    window.addEventListener('keydown', e => {
+      if (modal.hidden) return;
+      if (e.key === 'Escape') closeModal();
+      if (modalGal && e.target.type !== 'range' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) modalGal.go(modalGal.index + (e.key === 'ArrowRight' ? 1 : -1), true);
+    });
     $('#calcDays').addEventListener('input', updateCalc);
     $$('#calcOpts input').forEach(i => i.addEventListener('change', updateCalc));
     $('#modalBook').addEventListener('click', () => {
@@ -1025,7 +1165,7 @@
         updateSummary();
       }
       applyFilter(cat);
-      const n = FLEET.filter(v => cat === 'all' || v.cat === cat).length;
+      const n = FLEET.filter(v => matches(v, cat)).length;
       const where = place === 'livraison' ? 'en livraison' : 'au départ de l\'agence d\'Aubervilliers';
       const period = f && t ? ` du ${fmtDT(f)} au ${fmtDT(t)}` : '';
       showToast(`<b>${plural(n, 'voiture')}</b> ${where}${period}. Choisissez la vôtre.`);

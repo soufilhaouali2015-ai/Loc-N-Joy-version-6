@@ -207,7 +207,10 @@
         <label for="s-cat">Catégorie</label>
         <select id="s-cat" name="cat">
           <option value="all">Toutes</option>
-          <option value="citadine">Citadine</option>
+          <option value="premium">Premium</option>
+          <option value="budget">Sans caution</option>
+          <option value="auto">Boîte automatique</option>
+          <option value="manuelle">Boîte manuelle</option>
         </select>
       </div>
       <button type="submit" class="search-go magnetic" data-magnetic>
@@ -268,12 +271,18 @@
         citadines premium en boîte automatique, et citadines petit budget
         sans caution, en boîte manuelle (robotisée pour la Smart).
       </p>
-      <div class="filters" id="filters" role="tablist" aria-label="Filtrer la flotte">
-        <button class="chip is-on" data-cat="all" role="tab" aria-selected="true">Toutes</button>
-        <button class="chip" data-cat="citadine" role="tab" aria-selected="false">Citadines</button>
+      <div class="fleet-bar">
+        <div class="filters" id="filters" role="tablist" aria-label="Filtrer la flotte"><!-- filtres générés par js/main.js --></div>
+        <label class="fleet-sort">Trier
+          <select id="fleetSort">
+            <option value="reco">Notre sélection</option>
+            <option value="asc">Prix croissant</option>
+            <option value="desc">Prix décroissant</option>
+          </select>
+        </label>
       </div>
     </div>
-    <div class="fleet-grid wrap" id="fleetGrid"><!-- cartes générées par js/main.js --></div>
+    <div class="fleet-groups wrap" id="fleetGrid"><!-- deux gammes de cartes, générées par js/main.js --></div>
     <p class="fleet-empty" id="fleetEmpty" hidden>Aucun véhicule dans cette catégorie pour le moment.</p>
   </section>
 
