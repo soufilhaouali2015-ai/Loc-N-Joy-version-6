@@ -1,6 +1,6 @@
 /* ==========================================================================
    LOCNJOY — Main Script · Night Road Edition (vanilla JS, zero dependency)
-   Modules : loader compteur · scroll natif · traînée de phares · magnétisme ·
+   Modules : loader compteur · scroll inertiel · traînée de phares · magnétisme ·
              split/scramble text · marquee · canvas autoroute · flotte + modale ·
              réservation (email) · reveals · accordéons · avis · recherche ·
              mini-jeu Le Slalom · ligne médiane · easter egg
@@ -75,42 +75,77 @@
   setTimeout(() => { if (!document.body.classList.contains('loaded')) runLoader(); }, 700);
 
   /* ======================================================================
-     2. SCROLL NATIF + bus de vélocité (une seule mise à jour par image)
+     2. SCROLL — glissé inertiel avec inclinaison (ordinateur), natif (mobile)
   ====================================================================== */
-  /* Défilement NATIF partout (ordinateur et mobile) : c'est le plus fluide.
-     Un seul calcul par image, et seulement pendant le défilement ; les
-     positions sont mesurées une fois (et à chaque changement de mise en page),
-     jamais à chaque image. */
+  /* Ordinateur : la page glisse et s'incline légèrement selon la vitesse, comme avant.
+     Version allégée : la boucle ne tourne que pendant le mouvement, et rien n'est
+     remesuré à chaque image (positions mesurées une fois, puis à chaque changement
+     de mise en page). Téléphone et « mouvement réduit » : défilement natif. */
+  const scrollEl = $('#scroll');
+  const SMOOTH = !TOUCH && !RM && !!scrollEl;
+  const EASE = 0.1;            // douceur du glissé (plus petit = plus glissant)
   let scrollCurrent = window.scrollY, velocity = 0, lastScrollAt = 0;
   const Scroll = {
     get y() { return scrollCurrent; },
-    get v() { return performance.now() - lastScrollAt > 120 ? 0 : velocity; },
+    get v() { return SMOOTH || performance.now() - lastScrollAt < 120 ? velocity : 0; },
   };
   const scrollHooks = [];      // fonctions (y, v) appelées une fois par image pendant le défilement
   const measureHooks = [];     // fonctions appelées quand la mise en page change
-  const pageTop = el => el.getBoundingClientRect().top + window.scrollY;
+  const pageTop = el => el.getBoundingClientRect().top + (SMOOTH ? scrollCurrent : window.scrollY);
+  const runHooks = (y, v) => { for (const f of scrollHooks) f(y, v); };
 
-  let frameQueued = false, idleTimer = 0;
-  function runScrollHooks() {
-    frameQueued = false;
-    const y = window.scrollY;
-    velocity = y - scrollCurrent;
-    scrollCurrent = y;
-    for (const f of scrollHooks) f(y, velocity);
-  }
   function initScroll() {
-    window.addEventListener('scroll', () => {
-      lastScrollAt = performance.now();
-      if (!frameQueued) { frameQueued = true; requestAnimationFrame(runScrollHooks); }
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => { velocity = 0; for (const f of scrollHooks) f(window.scrollY, 0); }, 140);
-    }, { passive: true });
+    const setHeight = () => { document.body.style.height = scrollEl.offsetHeight + 'px'; };
     let mq = false;
     const remeasure = () => {
       if (mq) return; mq = true;
-      requestAnimationFrame(() => { mq = false; measureHooks.forEach(f => f()); runScrollHooks(); });
+      requestAnimationFrame(() => {
+        mq = false;
+        if (SMOOTH) setHeight();
+        measureHooks.forEach(f => f());
+        runHooks(scrollCurrent, velocity);
+      });
     };
-    new ResizeObserver(remeasure).observe(document.body);
+
+    if (SMOOTH) {
+      Object.assign(scrollEl.style, { position: 'fixed', top: '0', left: '0', width: '100%', willChange: 'transform' });
+      setHeight();
+      let running = false;
+      const render = () => {
+        const target = window.scrollY;
+        const prev = scrollCurrent;
+        scrollCurrent += (target - scrollCurrent) * EASE;
+        const done = Math.abs(target - scrollCurrent) < 0.1;
+        if (done) scrollCurrent = target;
+        velocity = done ? 0 : scrollCurrent - prev;
+        const skew = clamp(velocity * 0.05, -2.5, 2.5);
+        scrollEl.style.transform = `translate3d(0, ${(-scrollCurrent).toFixed(2)}px, 0) skewY(${skew.toFixed(3)}deg)`;
+        runHooks(scrollCurrent, velocity);
+        if (done) { running = false; document.documentElement.classList.toggle('is-scrolling', false); }
+        else requestAnimationFrame(render);
+      };
+      window.addEventListener('scroll', () => {
+        lastScrollAt = performance.now();
+        if (!running) { running = true; document.documentElement.classList.toggle('is-scrolling', true); requestAnimationFrame(render); }
+      }, { passive: true });
+      new ResizeObserver(remeasure).observe(scrollEl);
+    } else {
+      let queued = false, idleTimer = 0;
+      const frame = () => {
+        queued = false;
+        const y = window.scrollY;
+        velocity = y - scrollCurrent;
+        scrollCurrent = y;
+        runHooks(y, velocity);
+      };
+      window.addEventListener('scroll', () => {
+        lastScrollAt = performance.now();
+        if (!queued) { queued = true; requestAnimationFrame(frame); }
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => { velocity = 0; runHooks(window.scrollY, 0); }, 140);
+      }, { passive: true });
+      new ResizeObserver(remeasure).observe(document.body);
+    }
     window.addEventListener('resize', remeasure);
     window.addEventListener('load', remeasure);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
@@ -496,7 +531,7 @@
       chips: ['5 places', 'Essence', '140 ch'],
       specs: { Places: '5', 'Boîte': 'Automatique EDC', Carburant: 'Essence', Puissance: '140 ch', Coffre: '434 L', Consommation: '6,0 L/100', Caution: '800 €' } },
     /* ---- citadines petit budget, sans caution ---- */
-    { id: 'ds3', name: 'DS3 1.6 HDi', cat: 'citadine', catLabel: 'Citadine · Boîte manuelle', price: 50,
+    { id: 'ds3', name: 'Citroën DS3', cat: 'citadine', catLabel: 'Citadine · Boîte manuelle', price: 50,
       imgs: ['01','02','03','04','05','06'].map(n => `images/citroen-ds3-hdi-112/${n}.jpg`),
       sil: 'car', c1: '#3A1420', c2: '#7A8290', stamp: 'Sans caution',
       chips: ['5 places', 'Diesel', '112 ch'],
@@ -540,8 +575,8 @@
   ];
   const matches = (v, cat) => (FILTERS.find(f => f[0] === cat) || FILTERS[0])[2](v);
   const GROUPS = [
-    { id: 'premium', num: '01', title: 'Citadine premium', sub: 'Boîte automatique · caution par simple empreinte bancaire', test: v => !isBudget(v) },
-    { id: 'budget', num: '02', title: 'Petit budget', sub: 'Sans caution · boîte manuelle ou robotisée', test: isBudget },
+    { id: 'premium', num: '01', title: 'Citadine premium', sub: 'Boîte automatique · caution de 500 à 1 500 €', test: v => !isBudget(v) },
+    { id: 'budget', num: '02', title: 'Petit budget', sub: 'Boîte manuelle ou automatique · sans caution', test: isBudget },
   ];
   const priceRange = list => {
     const p = list.map(v => v.price), lo = Math.min(...p), hi = Math.max(...p);
@@ -1320,7 +1355,7 @@
     menu.classList.toggle('open', open);
     burger.classList.toggle('open', open);
     burger.setAttribute('aria-expanded', open);
-    document.body.classList.toggle('no-scroll', open);
+    document.body.classList.toggle('no-scroll', open && !SMOOTH);
   }
   burger.addEventListener('click', () => toggleMenu());
   $$('#menu a').forEach(a => a.addEventListener('click', () => toggleMenu(false)));
@@ -1331,8 +1366,8 @@
   function scrollToId(id) {
     const tgt = $(id);
     if (!tgt) return;
-    const top = tgt.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top - 40, behavior: RM ? 'auto' : 'smooth' });
+    const top = tgt.getBoundingClientRect().top + (SMOOTH ? scrollCurrent : window.scrollY);
+    window.scrollTo({ top: top - 40, behavior: SMOOTH || RM ? 'auto' : 'smooth' });
   }
   $$('a[href^="#"]').forEach(a => {
     a.addEventListener('click', e => {
@@ -1578,12 +1613,11 @@
   if (laneDash && laneCar && !RM) {
     let maxScroll = 1;
     measureHooks.push(() => { maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight); });
-    laneDash.style.transformOrigin = 'top';
     scrollHooks.push((y, v) => {
       const p = clamp(y / maxScroll, 0, 1);
       const px = p * (innerHeight - 46);
       laneDash.style.height = px.toFixed(1) + 'px';
-      const tilt2 = clamp((TOUCH ? 0 : v) * 0.25, -14, 14);
+      const tilt2 = clamp((TOUCH ? 0 : v) * 0.5, -14, 14);
       laneCar.style.transform = `translateY(${(px - 10).toFixed(1)}px) rotate(${tilt2.toFixed(1)}deg)`;
     });
   }

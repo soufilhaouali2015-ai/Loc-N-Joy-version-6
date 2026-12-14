@@ -77,11 +77,13 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
    Grain — texture bitume
    ========================================================================== */
 .grain {
-  position: fixed; inset: 0; z-index: 8000; pointer-events: none; opacity: .045;
+  position: fixed; inset: -80px; z-index: 8000; pointer-events: none; opacity: .045;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  animation: grain .9s steps(3) infinite;
 }
 @media (hover: none), (pointer: coarse) { .grain { display: none; } }
-@keyframes grain { 0%,100%{transform:translate(0,0)} 33%{transform:translate(-3%,2%)} 66%{transform:translate(2%,-3%)} }
+.is-scrolling .grain { visibility: hidden; animation-play-state: paused; }
+@keyframes grain { 0%,100%{transform:translate3d(0,0,0)} 33%{transform:translate3d(-60px,40px,0)} 66%{transform:translate3d(40px,-60px,0)} }
 
 /* ==========================================================================
    Lane line — la ligne médiane se dessine avec le scroll, marqueur voiture
@@ -168,6 +170,11 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   padding-inline: clamp(1.2rem, 4vw, 3rem);
   background: rgba(11, 15, 23, .95);
+}
+@media (hover: hover) and (pointer: fine) {
+  .header { background: rgba(11, 15, 23, .88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+}
+.header {
   border-bottom: 1px solid var(--line-l);
   color: var(--lane);
   transition: transform .5s var(--e-out);

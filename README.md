@@ -23,7 +23,7 @@ Ou simplement ouvrir `index.html` dans un navigateur.
 - **Espace Loc'N'Joy** (`espace.html`, hors référencement) : portail à deux entrées, compte particulier avec suivi des réservations, espace admin protégé avec KPI, filtres, recherche, changement de statut et export CSV. Les demandes envoyées depuis le site arrivent directement dans l'espace admin.
 - **Calculateur de prix** : durée, options, remise longue durée (−10 % dès 7 jours), total en direct.
 - **Mini-jeu « Le Slalom »** : évitez les cônes sur 800 m et gagnez un code promo (clavier, swipe, d-pad).
-- **Signature** : ligne médiane de route dessinée au scroll avec marqueur-voiture, scroll natif fluide (animations en pause hors écran), traînée de phares derrière le curseur, marquee, textes scramble, compteurs, accordéons, avis rotatifs, réservation par email, stickers draggables, easter egg (tapez `vroom`).
+- **Signature** : ligne médiane de route dessinée au scroll avec marqueur-voiture, scroll inertiel avec inclinaison sur ordinateur (allégé : animations en pause hors écran), traînée de phares derrière le curseur, marquee, textes scramble, compteurs, accordéons, avis rotatifs, réservation par email, stickers draggables, easter egg (tapez `vroom`).
 
 ## Images
 
