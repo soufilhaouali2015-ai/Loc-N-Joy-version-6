@@ -6,7 +6,7 @@ La première photo sert aussi de visuel unique dans la fiche technique.
 | Dossier | Photos |
 |---|---|
 | `clio-6-esprit-alpine/` | 01 à 08 |
-| `clio-6-esprit-alpine-gris/` | 01 à 08 (01 à 05 recolorées en gris à partir de la Clio noire, 06 à 08 = même intérieur) |
+| `clio-6-esprit-alpine-gris/` | 01 à 03 |
 | `mercedes-classe-a-pack-amg/` | 01 à 04 |
 | `golf-8-r-line/` | 01 à 06 |
 | `clio-5-e-tech/` | 01 à 07 |

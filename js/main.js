@@ -441,13 +441,13 @@
   };
 
   const FLEET = [
-    { id: 'clio6', name: 'Clio 6 Esprit Alpine', cat: 'citadine', catLabel: 'Citadine · Boîte automatique', price: 120,
+    { id: 'clio6', name: 'Clio 6 Esprit Alpine noir', cat: 'citadine', catLabel: 'Citadine · Boîte automatique', price: 120,
       imgs: ['01','02','03','04','05','06','07','08'].map(n => `images/clio-6-esprit-alpine/${n}.jpg`),
       sil: 'car', c1: '#12225E', c2: '#2E63D8', stamp: 'Coup de cœur',
       chips: ['5 places', 'Hybride essence', '160 ch'],
       specs: { Places: '5', 'Boîte': 'Automatique E-Tech', Carburant: 'Hybride essence', Puissance: '160 ch', Coffre: '391 L', Consommation: '4,3 L/100', Caution: '1 000 €' } },
     { id: 'clio6gris', name: 'Clio 6 Esprit Alpine gris', cat: 'citadine', catLabel: 'Citadine · Boîte automatique', price: 120,
-      imgs: ['01','02','03','04','05','06','07','08'].map(n => `images/clio-6-esprit-alpine-gris/${n}.jpg`),
+      imgs: ['01','02','03'].map(n => `images/clio-6-esprit-alpine-gris/${n}.jpg`),
       sil: 'car', c1: '#3A3F48', c2: '#A9AEB8', stamp: 'Coup de cœur',
       chips: ['5 places', 'Hybride essence', '160 ch'],
       specs: { Places: '5', 'Boîte': 'Automatique E-Tech', Carburant: 'Hybride essence', Puissance: '160 ch', Coffre: '391 L', Consommation: '4,3 L/100', Caution: '1 000 €' } },
