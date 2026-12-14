@@ -446,6 +446,11 @@
       sil: 'car', c1: '#12225E', c2: '#2E63D8', stamp: 'Coup de cœur',
       chips: ['5 places', 'Hybride essence', '160 ch'],
       specs: { Places: '5', 'Boîte': 'Automatique E-Tech', Carburant: 'Hybride essence', Puissance: '160 ch', Coffre: '391 L', Consommation: '4,3 L/100', Caution: '1 000 €' } },
+    { id: 'clio6gris', name: 'Clio 6 Esprit Alpine gris', cat: 'citadine', catLabel: 'Citadine · Boîte automatique', price: 120,
+      imgs: ['01','02','03','04','05','06','07','08'].map(n => `images/clio-6-esprit-alpine-gris/${n}.jpg`),
+      sil: 'car', c1: '#3A3F48', c2: '#A9AEB8', stamp: 'Coup de cœur',
+      chips: ['5 places', 'Hybride essence', '160 ch'],
+      specs: { Places: '5', 'Boîte': 'Automatique E-Tech', Carburant: 'Hybride essence', Puissance: '160 ch', Coffre: '391 L', Consommation: '4,3 L/100', Caution: '1 000 €' } },
     { id: 'classea', name: 'Classe A Pack AMG', cat: 'citadine', catLabel: 'Compacte · Boîte automatique', price: 150,
       imgs: ['01','02','03','04'].map(n => `images/mercedes-classe-a-pack-amg/${n}.jpg`),
       sil: 'car', c1: '#23272E', c2: '#8E959F', stamp: 'Pack AMG',
@@ -466,7 +471,7 @@
       sil: 'car', c1: '#4A1220', c2: '#B03A52', stamp: '',
       chips: ['5 places', 'Essence', '140 ch'],
       specs: { Places: '5', 'Boîte': 'Automatique EDC', Carburant: 'Essence', Puissance: '140 ch', Coffre: '434 L', Consommation: '6,0 L/100', Caution: '800 €' } },
-    /* ---- citadines sans caution, boîte manuelle ---- */
+    /* ---- citadines petit budget, sans caution ---- */
     { id: 'ds3', name: 'DS3 1.6 HDi', cat: 'citadine', catLabel: 'Citadine · Boîte manuelle', price: 50,
       imgs: ['01','02','03','04','05','06'].map(n => `images/citroen-ds3-hdi-112/${n}.jpg`),
       sil: 'car', c1: '#3A1420', c2: '#7A8290', stamp: 'Sans caution',
@@ -487,6 +492,11 @@
       sil: 'car', c1: '#3B3833', c2: '#8C857A', stamp: 'Sans caution',
       chips: ['4 places', 'Essence', '85 ch'],
       specs: { Places: '4', 'Boîte': 'Manuelle 5 vitesses', Carburant: 'Essence', Puissance: '85 ch', Coffre: '185 L', Consommation: '4,0 L/100', Caution: 'Sans caution' } },
+    { id: 'smart', name: 'Smart fortwo', cat: 'citadine', catLabel: 'Citadine · Boîte automatique', price: 50,
+      imgs: ['01'].map(n => `images/smart-fortwo/${n}.jpg`),
+      sil: 'car', c1: '#2E3036', c2: '#9A9DA3', stamp: 'Sans caution',
+      chips: ['2 places', 'Essence', '61 ch'],
+      specs: { Places: '2', 'Boîte': 'Robotisée 6 vitesses', Carburant: 'Essence', Puissance: '61 ch', Coffre: '150 L', Consommation: '4,7 L/100', Caution: 'Sans caution' } },
   ];
 
   const fleetGrid = $('#fleetGrid');
