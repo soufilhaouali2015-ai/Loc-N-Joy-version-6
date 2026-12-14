@@ -54,7 +54,7 @@ img { max-width: 100%; display: block; }
 .wrap { width: min(1280px, 90vw); margin-inline: auto; }
 .brand-dot { color: var(--beam); }
 
-.scroll { will-change: transform; background: var(--paper); }
+.scroll { background: var(--paper); }
 
 /* ==========================================================================
    Custom scrollbar — signalisation nocturne
@@ -77,10 +77,10 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
    Grain — texture bitume
    ========================================================================== */
 .grain {
-  position: fixed; inset: -50%; z-index: 8000; pointer-events: none; opacity: .045;
+  position: fixed; inset: 0; z-index: 8000; pointer-events: none; opacity: .045;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation: grain .9s steps(3) infinite;
 }
+@media (hover: none), (pointer: coarse) { .grain { display: none; } }
 @keyframes grain { 0%,100%{transform:translate(0,0)} 33%{transform:translate(-3%,2%)} 66%{transform:translate(2%,-3%)} }
 
 /* ==========================================================================
@@ -167,7 +167,7 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
   position: fixed; top: 0; left: 0; right: 0; z-index: 9000; height: var(--hd);
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   padding-inline: clamp(1.2rem, 4vw, 3rem);
-  background: rgba(11, 15, 23, .88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  background: rgba(11, 15, 23, .95);
   border-bottom: 1px solid var(--line-l);
   color: var(--lane);
   transition: transform .5s var(--e-out);
@@ -451,7 +451,7 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
     margin-inline: -5vw; padding: .4rem 5vw 1.2rem; scroll-snap-type: x mandatory; scroll-padding-inline: 5vw;
     scrollbar-width: none; overscroll-behavior-x: contain; }
   .fleet-row::-webkit-scrollbar { display: none; }
-  .fleet-row .card { flex: 0 0 84%; scroll-snap-align: start; }
+  .fleet-row .card { flex: 0 0 80%; scroll-snap-align: start; }
   .row-hint { display: block; margin-top: .2rem; font-family: var(--font-data); font-size: .7rem; letter-spacing: .08em;
     text-transform: uppercase; color: var(--grey); }
   .row-hint span { display: inline-block; animation: hintNudge 1.6s var(--e-io) infinite; }
@@ -502,7 +502,7 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
 @keyframes galFill { to { transform: scaleX(1); } }
 .gal-count { position: absolute; top: .9rem; right: .9rem; z-index: 3; font-family: var(--font-data); font-size: .68rem;
   letter-spacing: .08em; color: var(--paper); padding: .28rem .55rem; border-radius: 100px;
-  background: rgba(11, 15, 23, .5); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+  background: rgba(11, 15, 23, .62); }
 .gal-count b { color: var(--beam); font-weight: 600; }
 .gal-arrow { position: absolute; top: 50%; z-index: 3; width: 42px; height: 42px; margin-top: -21px; display: grid; place-items: center;
   border-radius: 50%; color: var(--ink); background: rgba(242, 239, 231, .88); box-shadow: 0 8px 22px rgba(0, 0, 0, .25);
@@ -537,6 +537,17 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
   text-transform: uppercase; color: var(--ink); border-bottom: 1.5px solid var(--beam); padding-bottom: .15rem;
   transition: color .25s, border-color .25s; white-space: nowrap; }
 .card-more:hover { color: var(--beam-deep); }
+@media (max-width: 640px) {
+  /* cartes plus compactes au téléphone */
+  .card-foot { padding: 1rem 1.1rem 1.1rem; gap: .55rem; }
+  .card-foot h4 { font-size: 1.25rem; }
+  .card-cat { font-size: .68rem; }
+  .card-specs li { font-size: .66rem; padding: .22rem .45rem; }
+  .card-price { padding-top: .7rem; }
+  .card-price b { font-size: 1.45rem; }
+  .card-more { font-size: .66rem; }
+  .card-stamp { font-size: .7rem; top: .7rem; left: .7rem; }
+}
 
 .fleet-empty { text-align: center; color: var(--grey); padding-block: 3rem; font-family: var(--font-data); }
 

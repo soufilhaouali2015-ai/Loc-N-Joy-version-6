@@ -1,6 +1,6 @@
 /* ==========================================================================
    LOCNJOY — Main Script · Night Road Edition (vanilla JS, zero dependency)
-   Modules : loader compteur · smooth scroll · traînée de phares · magnétisme ·
+   Modules : loader compteur · scroll natif · traînée de phares · magnétisme ·
              split/scramble text · marquee · canvas autoroute · flotte + modale ·
              réservation (email) · reveals · accordéons · avis · recherche ·
              mini-jeu Le Slalom · ligne médiane · easter egg
@@ -75,59 +75,67 @@
   setTimeout(() => { if (!document.body.classList.contains('loaded')) runLoader(); }, 700);
 
   /* ======================================================================
-     2. SMOOTH SCROLL (inertiel, transform) + bus de vélocité
+     2. SCROLL NATIF + bus de vélocité (une seule mise à jour par image)
   ====================================================================== */
-  const scrollEl = $('#scroll');
-  let scrollTarget = 0, scrollCurrent = 0, velocity = 0;
-  const Scroll = { get y() { return scrollCurrent; }, get v() { return velocity; } };
+  /* Défilement NATIF partout (ordinateur et mobile) : c'est le plus fluide.
+     Un seul calcul par image, et seulement pendant le défilement ; les
+     positions sont mesurées une fois (et à chaque changement de mise en page),
+     jamais à chaque image. */
+  let scrollCurrent = window.scrollY, velocity = 0, lastScrollAt = 0;
+  const Scroll = {
+    get y() { return scrollCurrent; },
+    get v() { return performance.now() - lastScrollAt > 120 ? 0 : velocity; },
+  };
+  const scrollHooks = [];      // fonctions (y, v) appelées une fois par image pendant le défilement
+  const measureHooks = [];     // fonctions appelées quand la mise en page change
+  const pageTop = el => el.getBoundingClientRect().top + window.scrollY;
 
-  function initSmooth() {
-    if (TOUCH || RM) return;
-    const setHeight = () => { document.body.style.height = scrollEl.getBoundingClientRect().height + 'px'; };
-    Object.assign(scrollEl.style, { position: 'fixed', top: '0', left: '0', width: '100%', willChange: 'transform' });
-    setHeight();
-    new ResizeObserver(setHeight).observe(scrollEl);
-    window.addEventListener('resize', setHeight);
-
-    (function render() {
-      scrollTarget = window.scrollY;
-      const prev = scrollCurrent;
-      scrollCurrent = lerp(scrollCurrent, scrollTarget, 0.09);
-      if (Math.abs(scrollTarget - scrollCurrent) < 0.05) scrollCurrent = scrollTarget;
-      velocity = scrollCurrent - prev;
-      const skew = clamp(velocity * 0.05, -2.5, 2.5);
-      scrollEl.style.transform = `translate3d(0, ${-scrollCurrent}px, 0) skewY(${skew}deg)`;
-      applyParallax();
-      applyDraw();
-      requestAnimationFrame(render);
-    })();
+  let frameQueued = false, idleTimer = 0;
+  function runScrollHooks() {
+    frameQueued = false;
+    const y = window.scrollY;
+    velocity = y - scrollCurrent;
+    scrollCurrent = y;
+    for (const f of scrollHooks) f(y, velocity);
   }
-  function initNativeBus() {
-    if (!TOUCH && !RM) return;
-    const upd = () => {
-      const prev = scrollCurrent;
-      scrollCurrent = window.scrollY;
-      velocity = scrollCurrent - prev;
-      applyParallax();
-      applyDraw();
+  function initScroll() {
+    window.addEventListener('scroll', () => {
+      lastScrollAt = performance.now();
+      if (!frameQueued) { frameQueued = true; requestAnimationFrame(runScrollHooks); }
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => { velocity = 0; for (const f of scrollHooks) f(window.scrollY, 0); }, 140);
+    }, { passive: true });
+    let mq = false;
+    const remeasure = () => {
+      if (mq) return; mq = true;
+      requestAnimationFrame(() => { mq = false; measureHooks.forEach(f => f()); runScrollHooks(); });
     };
-    window.addEventListener('scroll', upd, { passive: true });
-    upd();
+    new ResizeObserver(remeasure).observe(document.body);
+    window.addEventListener('resize', remeasure);
+    window.addEventListener('load', remeasure);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(remeasure);
+    remeasure();
   }
 
   /* ---------- parallax (stickers) ---------- */
   const parallaxItems = [];
   function registerParallax() {
+    if (RM) return;
     $$('[data-parallax]').forEach(el => {
-      parallaxItems.push({ el, speed: parseFloat(el.dataset.parallax) || 0.1 });
+      parallaxItems.push({ el, speed: parseFloat(el.dataset.parallax) || 0.1, mid: 0 });
     });
-  }
-  function applyParallax() {
-    for (const p of parallaxItems) {
-      const r = p.el.getBoundingClientRect();
-      const center = r.top + r.height / 2 - innerHeight / 2;
-      p.el.style.translate = `0 ${(-center * p.speed).toFixed(2)}px`;
-    }
+    measureHooks.push(() => {
+      for (const p of parallaxItems) p.el.style.translate = '';
+      for (const p of parallaxItems) { const r = p.el.getBoundingClientRect(); p.mid = r.top + window.scrollY + r.height / 2; }
+    });
+    scrollHooks.push(y => {
+      const vh = innerHeight;
+      for (const p of parallaxItems) {
+        const center = p.mid - y - vh / 2;
+        if (Math.abs(center) > vh * 1.5) continue;          // hors écran : rien à faire
+        p.el.style.translate = `0 ${(-center * p.speed).toFixed(1)}px`;
+      }
+    });
   }
 
   /* ---------- tracés SVG dessinés au scroll ---------- */
@@ -137,15 +145,31 @@
       const len = path.getTotalLength();
       path.style.strokeDasharray = '14 18';
       path.style.strokeDashoffset = len;
-      drawItems.push({ path, len, svg: path.closest('svg') });
+      drawItems.push({ path, len, svg: path.closest('svg'), top: 0, last: -1 });
+    });
+    measureHooks.push(() => { for (const d of drawItems) d.top = pageTop(d.svg); });
+    scrollHooks.push(y => {
+      const vh = innerHeight;
+      for (const d of drawItems) {
+        const prog = clamp((vh * 0.9 - (d.top - y)) / (vh * 0.9), 0, 1);
+        if (prog === d.last) continue;
+        d.last = prog;
+        d.path.style.strokeDashoffset = d.len * (1 - prog);
+      }
     });
   }
-  function applyDraw() {
-    for (const d of drawItems) {
-      const r = d.svg.getBoundingClientRect();
-      const prog = clamp((innerHeight * 0.9 - r.top) / (innerHeight * 0.9), 0, 1);
-      d.path.style.strokeDashoffset = d.len * (1 - prog);
-    }
+
+  /* ---------- animation qui ne tourne que si son élément est visible (et l'onglet ouvert) ---------- */
+  function loopWhileVisible(el, step, threshold = 0) {
+    let visible = false, running = false;
+    const tick = () => {
+      if (!visible || document.hidden) { running = false; return; }
+      step();
+      requestAnimationFrame(tick);
+    };
+    const start = () => { if (!running && visible && !document.hidden) { running = true; requestAnimationFrame(tick); } };
+    new IntersectionObserver(es => { visible = es[0].isIntersecting; start(); }, { threshold }).observe(el);
+    document.addEventListener('visibilitychange', start);
   }
 
   /* ======================================================================
@@ -183,10 +207,13 @@
       }
       if (sparks.length > 180) sparks.splice(0, sparks.length - 180);
       pmx = mx; pmy = my;
+      if (n && !trailOn) { trailOn = true; requestAnimationFrame(renderTrail); }
     });
 
-    (function renderTrail() {
+    let trailOn = false;
+    function renderTrail() {
       tctx.clearRect(0, 0, tw, th);
+      if (!sparks.length) { trailOn = false; return; }   // plus rien à dessiner : la boucle s'arrête
       for (let i = sparks.length - 1; i >= 0; i--) {
         const p = sparks[i];
         p.life -= p.decay;
@@ -203,7 +230,7 @@
         tctx.fill();
       }
       requestAnimationFrame(renderTrail);
-    })();
+    }
   }
 
   /* ======================================================================
@@ -288,16 +315,14 @@
   const mTrack = $('#marqueeTrack');
   if (mTrack) {
     mTrack.innerHTML += mTrack.innerHTML + mTrack.innerHTML;
-    let offset = 0;
-    const single = () => mTrack.scrollWidth / 3;
-    (function loop() {
+    let offset = 0, single = mTrack.scrollWidth / 3;
+    measureHooks.push(() => { single = mTrack.scrollWidth / 3; });
+    if (!RM) loopWhileVisible(mTrack, () => {
       offset -= 0.8 + Scroll.v * 0.3;
-      const s = single();
-      if (-offset >= s) offset += s;
-      if (offset > 0) offset -= s;
-      mTrack.style.transform = `translateX(${offset}px)`;
-      requestAnimationFrame(loop);
-    })();
+      if (-offset >= single) offset += single;
+      if (offset > 0) offset -= single;
+      mTrack.style.transform = `translate3d(${offset.toFixed(1)}px, 0, 0)`;
+    });
   }
 
   /* ======================================================================
@@ -313,7 +338,7 @@
     const cars = []; // {p: 0..1 progression, lane: -1|1, speed, oncoming}
 
     function size() {
-      dpr = Math.min(devicePixelRatio || 1, 2);
+      dpr = Math.min(devicePixelRatio || 1, TOUCH ? 1.5 : 2);
       w = road.width = road.offsetWidth * dpr;
       h = road.height = road.offsetHeight * dpr;
     }
@@ -418,11 +443,10 @@
         ctx.beginPath(); ctx.arc(x + sep / 2, y, r, 0, Math.PI * 2); ctx.fill();
       }
       if (cars.length < 6 && Math.random() < 0.02) spawnCar();
-
-      requestAnimationFrame(frame);
     }
 
     size(); frame();
+    loopWhileVisible(road, frame);
     for (let i = 0; i < 3; i++) spawnCar();
     window.addEventListener('resize', size);
     window.addEventListener('pointermove', e => { vpxTarget = e.clientX / innerWidth; });
@@ -1222,17 +1246,15 @@
       mText.appendChild(s);
     });
     const wEls = $$('.w', mText);
-    function update() {
-      const r = mText.getBoundingClientRect();
-      const prog = clamp((innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.35), 0, 1);
+    let mTop = 0, mH = 0, litNow = -1;
+    measureHooks.push(() => { mTop = pageTop(mText); mH = mText.offsetHeight; });
+    scrollHooks.push(y => {
+      const prog = clamp((innerHeight * 0.85 - (mTop - y)) / (mH + innerHeight * 0.35), 0, 1);
       const lit = Math.floor(prog * wEls.length);
+      if (lit === litNow) return;
+      litNow = lit;
       wEls.forEach((w, i) => w.classList.toggle('lit', i < lit));
-    }
-    let queued = false;
-    const onScroll = () => { if (!queued) { queued = true; requestAnimationFrame(() => { update(); queued = false; }); } };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    setInterval(onScroll, 120);
-    update();
+    });
   }
 
   /* ======================================================================
@@ -1286,13 +1308,11 @@
   ====================================================================== */
   const header = $('#header');
   let lastY = 0;
-  (function headerWatch() {
-    const y = TOUCH || RM ? window.scrollY : Scroll.y;
+  scrollHooks.push(y => {
     if (y > lastY + 1 && y > 160) header.classList.add('hide');
     else if (y < lastY - 1) header.classList.remove('hide');
     lastY = y;
-    requestAnimationFrame(headerWatch);
-  })();
+  });
 
   const burger = $('#burger'), menu = $('#menu');
   function toggleMenu(force) {
@@ -1300,7 +1320,7 @@
     menu.classList.toggle('open', open);
     burger.classList.toggle('open', open);
     burger.setAttribute('aria-expanded', open);
-    document.body.classList.toggle('no-scroll', open && (TOUCH || RM));
+    document.body.classList.toggle('no-scroll', open);
   }
   burger.addEventListener('click', () => toggleMenu());
   $$('#menu a').forEach(a => a.addEventListener('click', () => toggleMenu(false)));
@@ -1311,8 +1331,8 @@
   function scrollToId(id) {
     const tgt = $(id);
     if (!tgt) return;
-    const top = tgt.getBoundingClientRect().top + (TOUCH || RM ? window.scrollY : scrollCurrent);
-    window.scrollTo({ top: top - 40, behavior: (TOUCH || RM) ? 'smooth' : 'auto' });
+    const top = tgt.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: top - 40, behavior: RM ? 'auto' : 'smooth' });
   }
   $$('a[href^="#"]').forEach(a => {
     a.addEventListener('click', e => {
@@ -1507,8 +1527,6 @@
         sctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size * 0.7);
         sctx.globalAlpha = 1;
       }
-
-      requestAnimationFrame(frameSlalom);
     }
 
     /* ---- contrôles ---- */
@@ -1547,6 +1565,7 @@
     sizeSlalom();
     resetSlalom(false);
     frameSlalom();
+    loopWhileVisible(slalom, frameSlalom);
   }
 
   /* ======================================================================
@@ -1557,15 +1576,16 @@
   /* ---- ligne médiane : marquage dessiné + voiture-curseur ---- */
   const laneDash = $('#laneDash'), laneCar = $('#laneCar');
   if (laneDash && laneCar && !RM) {
-    (function laneLoop() {
-      const max = Math.max(1, document.body.scrollHeight - innerHeight);
-      const p = clamp((TOUCH ? window.scrollY : Scroll.y) / max, 0, 1);
+    let maxScroll = 1;
+    measureHooks.push(() => { maxScroll = Math.max(1, document.documentElement.scrollHeight - innerHeight); });
+    laneDash.style.transformOrigin = 'top';
+    scrollHooks.push((y, v) => {
+      const p = clamp(y / maxScroll, 0, 1);
       const px = p * (innerHeight - 46);
-      laneDash.style.height = px + 'px';
-      const tilt2 = clamp((TOUCH ? 0 : Scroll.v) * 0.5, -14, 14);
-      laneCar.style.transform = `translateY(${px - 10}px) rotate(${tilt2}deg)`;
-      requestAnimationFrame(laneLoop);
-    })();
+      laneDash.style.height = px.toFixed(1) + 'px';
+      const tilt2 = clamp((TOUCH ? 0 : v) * 0.25, -14, 14);
+      laneCar.style.transform = `translateY(${(px - 10).toFixed(1)}px) rotate(${tilt2.toFixed(1)}deg)`;
+    });
   }
 
   /* ---- logo : le fichier images/logo.png prend la place du mot-symbole ---- */
@@ -1680,6 +1700,5 @@
   makeMagnetic();
   registerParallax();
   registerDraw();
-  initSmooth();
-  initNativeBus();
+  initScroll();
 })();
