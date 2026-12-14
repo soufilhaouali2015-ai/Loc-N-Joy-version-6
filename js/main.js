@@ -1125,7 +1125,7 @@
       send.disabled = true;
       send.textContent = 'Envoi en cours…';
 
-      let ok = false;
+      let ok = false, serverMsg = '';
       try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 15000);
@@ -1138,11 +1138,23 @@
         clearTimeout(timer);
         const data = await res.json().catch(() => ({}));
         ok = res.ok && String(data.success) === 'true';
+        serverMsg = String(data.message || '');
+        if (!ok) console.warn('Envoi réservation :', res.status, serverMsg);
       } catch (_) { ok = false; }
 
       send.disabled = false;
       send.textContent = 'Envoyer ma demande';
 
+      if (!ok && /activat/i.test(serverMsg)) {
+        showError(`Le formulaire doit d'abord être activé (une seule fois) : ouvrez la boîte
+          ${BOOKING_EMAIL} (regardez aussi les spams), ouvrez l'email de FormSubmit et cliquez
+          sur « Activate Form ». Renvoyez ensuite la demande.`);
+        return;
+      }
+      if (!ok && location.protocol === 'file:') {
+        showError(`L'envoi ne marche que sur le site en ligne (www.locnjoy.com), pas en ouvrant le fichier sur l'ordinateur.`);
+        return;
+      }
       if (!ok) {
         const lines = Object.entries(fields).map(([k, val]) => `${k === 'email' ? 'Email' : k} : ${val}`);
         showError(`L'envoi automatique n'a pas abouti. Envoyez la même demande
