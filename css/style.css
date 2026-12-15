@@ -396,6 +396,7 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
 .stat b { display: block; font-family: var(--font-display); font-weight: 900; font-size: clamp(2.4rem, 5vw, 4rem);
   line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 .stat b::after { content: attr(data-suffix); color: var(--beam-deep); }
+.stat b::before { content: attr(data-prefix); color: var(--beam-deep); font-size: .45em; vertical-align: .9em; letter-spacing: 0; }
 .stat span { display: block; margin-top: .5rem; font-size: .8rem; letter-spacing: .1em; text-transform: uppercase; color: var(--grey); }
 @media (max-width: 800px) { .stats { grid-template-columns: repeat(2, 1fr); } }
 
@@ -800,6 +801,8 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
 .footer-col a { font-size: .92rem; transition: color .25s; }
 .footer-col a:hover { color: var(--beam); }
 .footer-copy { grid-column: 1 / -1; font-size: .78rem; color: var(--grey-l); }
+.footer-copy a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.footer-copy a:hover { color: var(--beam); }
 @media (max-width: 720px) { .footer-bottom { grid-template-columns: 1fr; gap: 2rem; } }
 
 /* ==========================================================================
@@ -886,3 +889,4 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
   .trail-canvas, .grain, .lane { display: none; }
   html { scroll-behavior: auto; }
 }
+

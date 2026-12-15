@@ -205,3 +205,10 @@
   .view { animation: none; }
   .portal-card:hover, .kpi:hover, .res-card:hover, .icon-btn:hover { transform: none; }
 }
+
+/* Espace : rattacher une réservation */
+.claim-form { margin-top: 28px; display: grid; gap: 10px; max-width: 560px; }
+.claim-form label { font-size: .92rem; opacity: .8; }
+.claim-row { display: flex; gap: 10px; }
+.claim-row input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(127,127,127,.35); background: transparent; color: inherit; font: inherit; text-transform: uppercase; }
+.espace-note.warn { color: #e5484d; }

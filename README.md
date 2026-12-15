@@ -12,7 +12,8 @@ python3 -m http.server 8080
 # puis ouvrir http://localhost:8080
 ```
 
-Ou simplement ouvrir `index.html` dans un navigateur.
+Ou simplement ouvrir `index.html` dans un navigateur. Pour l'espace particulier/admin
+et l'enregistrement des réservations, il faut PHP : `php -S localhost:8080`.
 
 ## Ce qu'il contient
 
@@ -20,7 +21,7 @@ Ou simplement ouvrir `index.html` dans un navigateur.
 - **Hero génératif** : canvas « autoroute de nuit » (marquage défilant, phares et feux arrière), le pointeur braque le point de fuite.
 - **Recherche de disponibilité** : ville, dates, catégorie → filtre la flotte et pré-remplit le calculateur.
 - **Catalogue flotte** (11 voitures : citadines premium en boîte automatique, citadines petit budget sans caution) : cartes 3D tilt en rangées de 3, carrousel photo automatique par carte, fiche technique complète en modale façon constructeur (une seule photo). Voir `images/README.md`.
-- **Espace Loc'N'Joy** (`espace.html`, hors référencement) : portail à deux entrées, compte particulier avec suivi des réservations, espace admin protégé avec KPI, filtres, recherche, changement de statut et export CSV. Les demandes envoyées depuis le site arrivent directement dans l'espace admin.
+- **Espace Loc'N'Joy** (`espace.html`, hors référencement) : portail à deux entrées, compte particulier avec suivi des réservations, espace admin protégé avec KPI, filtres, recherche, changement de statut et export CSV. Les demandes envoyées depuis le site arrivent dans l'espace admin, enregistrées sur le serveur (PHP).
 - **Calculateur de prix** : durée, options, remise longue durée (−10 % dès 7 jours), total en direct.
 - **Mini-jeu « Le Slalom »** : évitez les cônes sur 800 m et gagnez un code promo (clavier, swipe, d-pad).
 - **Signature** : ligne médiane de route dessinée au scroll avec marqueur-voiture, scroll inertiel avec inclinaison sur ordinateur (allégé : animations en pause hors écran), traînée de phares derrière le curseur, marquee, textes scramble, compteurs, accordéons, avis rotatifs, réservation par email, stickers draggables, easter egg (tapez `vroom`).
@@ -58,14 +59,23 @@ Les extras et leurs prix se modifient dans la liste `EXTRAS` en haut de la secti
 
 ## Espace et stockage des données
 
-`espace.html` sert à la fois le compte particulier et l'espace admin. Tout est
-stocké dans le `localStorage` du navigateur (clés `lnj_*`), donc les données
-restent sur l'appareil et ne partent sur aucun serveur.
+`espace.html` sert à la fois le compte particulier et l'espace admin. Les comptes
+et les réservations sont enregistrés sur le serveur du site par `api/index.php`
+(PHP, aucune base de données à créer) : on les retrouve depuis n'importe quel
+appareil.
 
-**À savoir avant une mise en ligne réelle** : une page statique ne peut pas garder
-un secret. Le mot de passe admin est vérifié dans le navigateur, ce qui filtre les
-visiteurs mais ne protège pas de quelqu'un qui lit le code. Pour un vrai verrou, il
-faut une authentification côté serveur et une base de données.
+- Les données sont rangées dans `api/data/`, créé tout seul à la première
+  utilisation et illisible depuis internet. **Ne jamais supprimer ce dossier sur
+  l'hébergement** en remettant le site en ligne : il contient les comptes et les
+  réservations.
+- Mots de passe chiffrés (`password_hash`), connexion admin vérifiée par le
+  serveur, limite d'essais en cas d'erreurs répétées.
+- Mot de passe admin : changeable depuis l'espace admin (« Changer le mot de passe »).
+- Une réservation faite sans être connecté s'ajoute au compte avec sa référence
+  (même email que le compte).
+- Vérifier que PHP marche sur l'hébergement : ouvrir `/api/index.php?a=ping`,
+  la page doit afficher `{"ok":true}`.
+- Tester en local : `php -S localhost:8080` à la racine du site.
 
 ## Accessibilité & robustesse
 

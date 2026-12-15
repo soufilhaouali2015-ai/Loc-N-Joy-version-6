@@ -97,6 +97,8 @@
         </button>
       </div>
       <p class="espace-note">Cette page n'apparaît pas dans le référencement du site. L'accès admin est protégé par mot de passe.</p>
+      <p class="espace-note"><a href="mentions-legales.html">Mentions légales et données personnelles</a></p>
+      <p class="espace-note warn" id="apiDown" hidden>L'espace fonctionne uniquement sur le site en ligne (www.locnjoy.com).</p>
     </div>
   </section>
 
@@ -135,7 +137,7 @@
           </button>
         </form>
 
-        <p class="auth-note">Vos informations restent sur cet appareil : cette démonstration n'envoie rien sur un serveur.</p>
+        <p class="auth-note">Votre compte est enregistré en ligne : retrouvez-le depuis votre téléphone ou votre ordinateur. Mot de passe oublié&nbsp;? Appelez l'agence au 07&nbsp;66&nbsp;69&nbsp;71&nbsp;51.</p>
       </div>
     </div>
   </section>
@@ -167,6 +169,14 @@
 
       <h2 class="dash-h2">Mes réservations</h2>
       <div id="clientRes"></div>
+
+      <form class="claim-form" id="claimForm" autocomplete="off">
+        <label for="claimRef">Une réservation faite sans être connecté&nbsp;? Ajoutez-la avec sa référence (même email que votre compte).</label>
+        <div class="claim-row">
+          <input type="text" id="claimRef" required placeholder="LNJ-XXXXXXX" pattern="[Ll][Nn][Jj]-[A-Za-z0-9]{6,24}">
+          <button class="btn-ghost" type="submit">Ajouter</button>
+        </div>
+      </form>
     </div>
   </section>
 
@@ -205,6 +215,7 @@
             <span class="btn-fill"></span>
             <span class="btn-label"><span>Exporter en CSV</span><span aria-hidden="true">Exporter en CSV</span></span>
           </button>
+          <button class="btn-ghost" id="adminPass">Changer le mot de passe</button>
           <button class="btn-ghost" id="adminLogout">Déconnexion</button>
         </div>
       </div>

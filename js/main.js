@@ -830,14 +830,11 @@
   /* Extras : changez librement le nom et le prix.
      per : 'jour' = facturé par jour · 'forfait' = facturé une seule fois. */
   const EXTRAS = [
-    { id: 'siege-bebe', name: 'Siège bébé (0 à 4 ans)', price: 5, per: 'jour' },
     { id: 'rehausseur', name: 'Rehausseur enfant', price: 3, per: 'jour' },
     { id: 'conducteur', name: 'Conducteur additionnel', price: 8, per: 'jour' },
     { id: 'jeune', name: 'Jeune conducteur (moins de 25 ans)', price: 10, per: 'jour' },
     { id: 'franchise', name: 'Franchise 0 €', price: 9, per: 'jour' },
-    { id: 'gps', name: 'GPS', price: 4, per: 'jour' },
-    { id: 'km', name: 'Kilométrage illimité', price: 15, per: 'jour' },
-    { id: 'plein', name: 'Retour sans faire le plein', price: 30, per: 'forfait' },
+    { id: 'plein', name: 'Plein fait au départ (à rendre plein)', price: 0, per: 'forfait' },
     { id: 'lavage', name: 'Retour sans lavage', price: 20, per: 'forfait' },
   ];
 
@@ -899,7 +896,7 @@
   }
   const extraNames = ids => EXTRAS.filter(x => ids.includes(x.id)).map(x => x.name);
   const extrasHTML = name => EXTRAS.map(x =>
-    `<label><input type="checkbox" name="${name}" value="${x.id}"> <span>${esc(x.name)}</span> <em>+${x.price}&nbsp;€${x.per === 'jour' ? '/j' : ''}</em></label>`).join('');
+    `<label><input type="checkbox" name="${name}" value="${x.id}"> <span>${esc(x.name)}</span> <em>${x.price ? `+${x.price}&nbsp;€${x.per === 'jour' ? '/j' : ''}` : 'Gratuit'}</em></label>`).join('');
   const noCaution = v => v.specs.Caution === 'Sans caution';
 
   const modal = $('#modal');
@@ -907,14 +904,19 @@
   let currentVehicle = null, lastFocus = null;
   let pendingDays = 0;   // durée choisie dans la fiche, appliquée dès qu'une date de départ est saisie
 
-  /* ---- la demande est aussi gardée dans le navigateur (espace particulier / admin) ---- */
-  function saveReservation(entry) {
+  /* ---- la demande est aussi enregistrée sur le serveur du site (espace particulier / admin) ---- */
+  async function saveOnline(entry) {
+    if (location.protocol === 'file:') return false;
     try {
-      const key = 'lnj_reservations';
-      const list = JSON.parse(localStorage.getItem(key)) || [];
-      list.unshift(entry);
-      localStorage.setItem(key, JSON.stringify(list));
-    } catch (_) { /* stockage indisponible : la demande part quand même par email */ }
+      const res = await fetch('api/index.php?a=reserve', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-LNJ': '1' },
+        body: JSON.stringify(entry),
+      });
+      const data = await res.json().catch(() => ({}));
+      return res.ok && data.ok === true;
+    } catch (_) { return false; }
   }
 
   /* ---------- modale véhicule + calculateur ---------- */
@@ -1148,6 +1150,16 @@
       send.disabled = true;
       send.textContent = 'Envoi en cours…';
 
+      const entry = {
+        id: ref, car: b.v.name, cat: b.v.catLabel, price: b.v.price, days: b.days, total: est.total,
+        options: names, name: `${first} ${last}`, email, phone,
+        pickup: b.place === 'livraison' ? `Livraison : ${b.address}` : AGENCY,
+        from: isoDay(b.from), fromTime: `${pad(b.from.getHours())}:${pad(b.from.getMinutes())}`,
+        to: isoDay(b.to), toTime: `${pad(b.to.getHours())}:${pad(b.to.getMinutes())}`,
+        notes,
+      };
+      const online = saveOnline(entry);   // en parallèle de l'email
+
       let ok = false, serverMsg = '';
       try {
         const ctrl = new AbortController();
@@ -1164,6 +1176,8 @@
         serverMsg = String(data.message || '');
         if (!ok) console.warn('Envoi réservation :', res.status, serverMsg);
       } catch (_) { ok = false; }
+      const savedOnline = await online;
+      ok = ok || savedOnline;   // reçue par email OU visible dans l'espace admin
 
       send.disabled = false;
       send.textContent = 'Envoyer ma demande';
@@ -1186,14 +1200,6 @@
         return;
       }
 
-      saveReservation({
-        id: ref, car: b.v.name, cat: b.v.catLabel, price: b.v.price, days: b.days, total: est.total,
-        options: names, name: `${first} ${last}`, email, phone,
-        pickup: b.place === 'livraison' ? `Livraison : ${b.address}` : AGENCY,
-        from: isoDay(b.from), fromTime: `${pad(b.from.getHours())}:${pad(b.from.getMinutes())}`,
-        to: isoDay(b.to), toTime: `${pad(b.to.getHours())}:${pad(b.to.getMinutes())}`,
-        notes, status: 'wait', created: todayISO(),
-      });
       $('#bk-done-name').textContent = first;
       $('#bk-ref').textContent = ref;
       $('#bk-done-recap').textContent =
