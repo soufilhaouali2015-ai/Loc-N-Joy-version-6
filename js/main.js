@@ -575,7 +575,7 @@
   ];
   const matches = (v, cat) => (FILTERS.find(f => f[0] === cat) || FILTERS[0])[2](v);
   const GROUPS = [
-    { id: 'premium', num: '01', title: 'Citadine premium', sub: 'Boîte automatique · caution de 500 à 1 500 €', test: v => !isBudget(v) },
+    { id: 'premium', num: '01', title: 'Citadine premium', sub: 'Boîte automatique · caution de 800 à 1 500 €', test: v => !isBudget(v) },
     { id: 'budget', num: '02', title: 'Petit budget', sub: 'Boîte manuelle ou automatique · sans caution', test: isBudget },
   ];
   const priceRange = list => {
