@@ -866,13 +866,36 @@
     return Math.max(1, Math.ceil((hours - 1) / 24));
   }
 
-  /* estimation : même calcul que le calculateur d'origine (prix/jour, −10 % dès 7 jours) + extras */
+  /* Grille tarifaire Loc'N'Joy : prix TOTAL pour 24 h, 48 h, 72 h, 5 jours, 7 jours, 1 mois.
+     Entre deux durées de la grille, le prix est calculé au prorata entre les deux ;
+     au-delà d'un mois, au prorata du prix mensuel. Voitures absentes de la grille :
+     prix/jour, −10 % dès 7 jours (ancien calcul). */
+  const GRID_DAYS = [1, 2, 3, 5, 7, 30];
+  const SMALL = [50, 100, 90, 170, 220, 820];
+  const GRID = {
+    classea:   [150, 300, 400, 450, 650, 2300],
+    clio6:     [120, 240, 330, 400, 550, 2000],
+    clio6gris: [120, 240, 330, 400, 550, 2000],
+    clio5:     [80, 160, 240, 350, 450, 1700],
+    smart:     [50, 100, 120, 200, 250, 900],
+    p208: SMALL, twingo3: SMALL, fiat500: SMALL, ds3: SMALL,
+  };
+  function gridPrice(row, days) {
+    if (days >= 30) return Math.round(row[5] * days / 30);
+    for (let i = 0; i < GRID_DAYS.length - 1; i++) {
+      const a = GRID_DAYS[i], b = GRID_DAYS[i + 1];
+      if (days <= b) return Math.round(row[i] + (row[i + 1] - row[i]) * (days - a) / (b - a));
+    }
+    return row[5];
+  }
   function estimate(v, days, ids) {
-    const base = v.price * days;
-    const discount = days >= 7 ? 0.10 : 0;
+    days = Math.max(1, days);
+    const row = GRID[v.id];
+    const discount = !row && days >= 7 ? 0.10 : 0;
+    const base = row ? gridPrice(row, days) : Math.round(v.price * days * (1 - discount));
     const extras = EXTRAS.filter(x => ids.includes(x.id))
       .reduce((sum, x) => sum + x.price * (x.per === 'jour' ? days : 1), 0);
-    return { discount, extras, total: Math.round(base * (1 - discount) + extras) };
+    return { grid: !!row, discount, base, extras, total: base + extras };
   }
   const extraNames = ids => EXTRAS.filter(x => ids.includes(x.id)).map(x => x.name);
   const extrasHTML = name => EXTRAS.map(x =>
@@ -940,8 +963,8 @@
     $('#calcDaysOut').textContent = plural(days, 'jour');
     const e = estimate(currentVehicle, days, $$('#calcOpts input:checked').map(i => i.value));
     $('#calcDetail').textContent =
-      `${currentVehicle.price} € × ${days} j` +
-      (e.discount ? ' avec remise 10 %' : '') +
+      (e.grid ? `Tarif ${plural(days, 'jour')} : ${EUR(e.base)}`
+              : `${currentVehicle.price} € × ${days} j` + (e.discount ? ' avec remise 10 %' : '')) +
       (e.extras ? ` + extras ${e.extras} €` : '');
     $('#calcTotal').textContent = EUR(e.total);
   }
