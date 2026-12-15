@@ -227,6 +227,7 @@ switch ($action) {
       'options' => $opts,
       'name' => str($in['name'] ?? '', 120), 'email' => $email, 'phone' => str($in['phone'] ?? '', 40),
       'pickup' => str($in['pickup'] ?? '', 200),
+      'dropoff' => str($in['dropoff'] ?? '', 260),
       'from' => str($in['from'] ?? '', 10), 'fromTime' => str($in['fromTime'] ?? '', 5),
       'to' => str($in['to'] ?? '', 10), 'toTime' => str($in['toTime'] ?? '', 5),
       'notes' => str($in['notes'] ?? '', 2000),

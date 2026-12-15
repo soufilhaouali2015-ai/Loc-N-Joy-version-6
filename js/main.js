@@ -830,10 +830,6 @@
   /* Extras : changez librement le nom et le prix.
      per : 'jour' = facturé par jour · 'forfait' = facturé une seule fois. */
   const EXTRAS = [
-    { id: 'rehausseur', name: 'Rehausseur enfant', price: 3, per: 'jour' },
-    { id: 'conducteur', name: 'Conducteur additionnel', price: 8, per: 'jour' },
-    { id: 'jeune', name: 'Jeune conducteur (moins de 25 ans)', price: 10, per: 'jour' },
-    { id: 'franchise', name: 'Franchise 0 €', price: 9, per: 'jour' },
     { id: 'plein', name: 'Plein fait au départ (à rendre plein)', price: 0, per: 'forfait' },
     { id: 'lavage', name: 'Retour sans lavage', price: 20, per: 'forfait' },
   ];
@@ -1015,11 +1011,23 @@
       v,
       place: placeEl ? placeEl.value : 'agence',
       address: $('#bk-addr').value.trim(),
+      ret: ($('input[name="ret"]:checked', book) || {}).value || 'same',
+      retAddress: $('#bk-ret-addr').value.trim(),
+      retKm: $('#bk-ret-km').value,
       from, to,
       days: rentalDays(from, to),
       extras: $$('#bk-extras input:checked').map(i => i.value),
     };
   }
+  /* retour à une autre adresse : prix selon la distance depuis l'agence (45 km maximum) */
+  const RETURN_FEES = { '8': [20, 'moins de 8 km'], '20': [40, 'de 8 à 20 km'], '45': [50, 'de 20 à 45 km'] };
+  const returnFee = b => (b.ret === 'autre' && RETURN_FEES[b.retKm] ? RETURN_FEES[b.retKm][0] : 0);
+  const returnLabel = b => {
+    if (b.ret !== 'autre') return 'Même lieu qu\'au départ';
+    const f = RETURN_FEES[b.retKm];
+    return `Autre adresse${b.retAddress ? ' : ' + b.retAddress : ' (à indiquer)'}${f ? ` · ${f[1]} · +${f[0]} €` : ''}`;
+  };
+  const bookingTotal = b => estimate(b.v, b.days, b.extras).total + returnFee(b);
   const placeLabel = b => (b.place === 'livraison'
     ? `Livraison${b.address ? ' : ' + b.address : ' (adresse à indiquer)'}`
     : AGENCY);
@@ -1031,14 +1039,15 @@
     const rows = [
       ['Véhicule', b.v ? `${b.v.name} · ${b.v.price} €/j${noCaution(b.v) ? ' · sans caution' : ''}` : 'À choisir'],
       ['Départ', placeLabel(b)],
+      ['Retour', returnLabel(b)],
       ['Période', b.from && b.to && b.days ? `${fmtDT(b.from)} → ${fmtDT(b.to)}` : 'À choisir'],
       ['Durée', b.days ? plural(b.days, 'jour') : '—'],
       ['Extras', names.length ? names.join(', ') : 'Aucun'],
     ];
-    const e = b.v && b.days ? estimate(b.v, b.days, b.extras) : null;
+    const total = b.v && b.days ? bookingTotal(b) : null;
     $('#bk-summary').innerHTML = `
       <dl>${rows.map(([k, val]) => `<dt>${k}</dt><dd>${esc(val)}</dd>`).join('')}</dl>
-      <div class="bk-total"><span>Estimation</span><b>${e ? EUR(e.total) : '—'}</b></div>
+      <div class="bk-total"><span>Estimation</span><b>${total !== null ? EUR(total) : '—'}</b></div>
       <p class="bk-note">Estimation indicative${b.place === 'livraison' ? ', hors frais de livraison' : ''}. Le tarif définitif est confirmé par l'agence.</p>`;
   }
 
@@ -1086,6 +1095,14 @@
     };
     $$('input[name="place"]', book).forEach(r => r.addEventListener('change', syncPlace));
 
+    const retAddr = $('#bk-ret-addr'), retKm = $('#bk-ret-km');
+    const syncReturn = () => {
+      const other = readBooking().ret === 'autre';
+      $('#bk-ret-addr-wrap').hidden = $('#bk-ret-km-wrap').hidden = !other;
+      retAddr.required = retKm.required = other;
+    };
+    $$('input[name="ret"]', book).forEach(r => r.addEventListener('change', syncReturn));
+
     const clearCustom = e => { if (e.target.setCustomValidity) e.target.setCustomValidity(''); };
     book.addEventListener('input', e => { clearCustom(e); updateSummary(); });
     book.addEventListener('change', e => { clearCustom(e); updateSummary(); });
@@ -1095,6 +1112,10 @@
       fields.forEach(f => f.setCustomValidity && f.setCustomValidity(''));
       if (!b.v) carSel.setCustomValidity('Choisissez un véhicule.');
       if (b.place === 'livraison' && !b.address) addr.setCustomValidity('Indiquez l\'adresse de livraison.');
+      if (b.ret === 'autre' && !b.retAddress) retAddr.setCustomValidity('Indiquez l\'adresse de retour.');
+      if (b.ret === 'autre' && !b.retKm) retKm.setCustomValidity('Choisissez la distance de l\'adresse de retour.');
+      const msg = $('#bk-msg');
+      if (!msg.value.trim()) msg.setCustomValidity('Écrivez un petit message pour l\'agence.');
       if (!fromD.value) fromD.setCustomValidity('Indiquez la date de départ.');
       else if (b.from < new Date()) fromD.setCustomValidity('Ce départ est déjà passé : choisissez une date et une heure à venir.');
       if (!toD.value) toD.setCustomValidity('Indiquez la date de retour.');
@@ -1121,9 +1142,13 @@
         return;
       }
       if ($('.bk-honey', book).value) return;   // robot
+      if (location.protocol === 'file:') {
+        showError(`L'envoi ne marche que quand le site est en ligne (www.locnjoy.com), pas en ouvrant le fichier sur l'ordinateur.`);
+        return;
+      }
 
       const ref = 'LNJ-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 5).toUpperCase();
-      const est = estimate(b.v, b.days, b.extras);
+      const est = { total: bookingTotal(b) };
       const names = extraNames(b.extras);
       const first = $('#bk-first').value.trim(), last = $('#bk-last').value.trim();
       const email = $('#bk-email').value.trim(), phone = $('#bk-phone').value.trim();
@@ -1134,6 +1159,8 @@
         'Gamme': noCaution(b.v) ? 'Citadine petit budget · sans caution' : `Citadine premium · caution ${b.v.specs.Caution}`,
         'Lieu de départ': b.place === 'livraison' ? 'Livraison' : AGENCY,
         'Adresse de livraison': b.place === 'livraison' ? b.address : '—',
+        'Lieu de retour': returnLabel(b),
+        'Frais de retour': returnFee(b) ? `${returnFee(b)} €` : '—',
         'Départ': fmtDT(b.from),
         'Retour': fmtDT(b.to),
         'Durée': plural(b.days, 'jour'),
@@ -1154,6 +1181,7 @@
         id: ref, car: b.v.name, cat: b.v.catLabel, price: b.v.price, days: b.days, total: est.total,
         options: names, name: `${first} ${last}`, email, phone,
         pickup: b.place === 'livraison' ? `Livraison : ${b.address}` : AGENCY,
+        dropoff: returnLabel(b),
         from: isoDay(b.from), fromTime: `${pad(b.from.getHours())}:${pad(b.from.getMinutes())}`,
         to: isoDay(b.to), toTime: `${pad(b.to.getHours())}:${pad(b.to.getMinutes())}`,
         notes,
@@ -1214,12 +1242,14 @@
       book.reset();
       $$('.time-sel', book).forEach(s => (s.value = '10:00'));
       syncPlace();
+      syncReturn();
       showError('');
       showBookingForm();
       updateSummary();
     });
 
     syncPlace();
+    syncReturn();
     updateSummary();
   }
 

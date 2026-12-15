@@ -350,7 +350,8 @@
       <div class="d-grid">
         ${info('Client', r.name)}${info('Email', r.email)}
         ${info('Téléphone', r.phone)}${info('Catégorie', r.cat)}
-        ${info('Retrait', r.pickup)}${info('Période', frWhen(r.from, r.fromTime) + ' → ' + frWhen(r.to, r.toTime))}
+        ${info('Retrait', r.pickup)}${info('Retour', r.dropoff)}
+        ${info('Période', frWhen(r.from, r.fromTime) + ' → ' + frWhen(r.to, r.toTime))}
         ${info('Durée', plural(r.days))}${info('Prix par jour', r.price ? EUR(r.price) : '—')}
       </div>
       ${r.options && r.options.length ? `<div class="d-block">${info('Options', r.options.join(', '))}</div>` : ''}
@@ -374,10 +375,10 @@
   $('#adminExport').addEventListener('click', () => {
     const list = adminList;
     if (!list.length) { showToast('Aucune réservation à exporter.'); return; }
-    const head = ['Reference', 'Recue le', 'Client', 'Email', 'Telephone', 'Voiture', 'Categorie', 'Retrait', 'Du', 'Au', 'Jours', 'Prix jour', 'Total', 'Statut', 'Options', 'Message'];
+    const head = ['Reference', 'Recue le', 'Client', 'Email', 'Telephone', 'Voiture', 'Categorie', 'Retrait', 'Retour', 'Du', 'Au', 'Jours', 'Prix jour', 'Total', 'Statut', 'Options', 'Message'];
     const cell = v => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; };
     const rows = list.map(r => [
-      r.id, r.created, r.name, r.email, r.phone, r.car, r.cat, r.pickup,
+      r.id, r.created, r.name, r.email, r.phone, r.car, r.cat, r.pickup, r.dropoff,
       r.from + (r.fromTime ? ' ' + r.fromTime : ''), r.to + (r.toTime ? ' ' + r.toTime : ''), r.days, r.price, r.total,
       (STATUS[r.status] || [])[1] || r.status, (r.options || []).join(' | '), r.notes,
     ].map(cell).join(','));

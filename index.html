@@ -516,6 +516,26 @@
               <label for="bk-addr">Adresse de livraison</label>
               <input type="text" id="bk-addr" name="address" placeholder="N°, rue, code postal, ville" autocomplete="street-address">
             </div>
+            <div class="bk-field bk-wide">
+              <span class="bk-label" id="bk-ret-l">Lieu de retour</span>
+              <div class="bk-choice" role="radiogroup" aria-labelledby="bk-ret-l">
+                <label><input type="radio" name="ret" value="same" checked> <span><b>Même lieu</b> qu'au départ</span></label>
+                <label><input type="radio" name="ret" value="autre"> <span><b>Autre adresse</b> de 20 à 50&nbsp;€ selon la distance</span></label>
+              </div>
+            </div>
+            <div class="bk-field" id="bk-ret-addr-wrap" hidden>
+              <label for="bk-ret-addr">Adresse de retour</label>
+              <input type="text" id="bk-ret-addr" name="ret_address" placeholder="N°, rue, code postal, ville" autocomplete="off">
+            </div>
+            <div class="bk-field" id="bk-ret-km-wrap" hidden>
+              <label for="bk-ret-km">Distance depuis l'agence <small>(45&nbsp;km maximum)</small></label>
+              <select id="bk-ret-km" name="ret_km">
+                <option value="">Choisissez la distance</option>
+                <option value="8">Moins de 8 km · +20 €</option>
+                <option value="20">De 8 à 20 km · +40 €</option>
+                <option value="45">De 20 à 45 km · +50 €</option>
+              </select>
+            </div>
             <div class="bk-field">
               <label for="bk-from">Départ</label>
               <div class="dt">
@@ -545,7 +565,7 @@
             <div class="bk-field"><label for="bk-last">Nom</label><input type="text" id="bk-last" name="last" required autocomplete="family-name"></div>
             <div class="bk-field"><label for="bk-email">Email</label><input type="email" id="bk-email" name="email" required autocomplete="email" placeholder="vous@exemple.com"></div>
             <div class="bk-field"><label for="bk-phone">Téléphone</label><input type="tel" id="bk-phone" name="phone" required autocomplete="tel" placeholder="06 12 34 56 78"></div>
-            <div class="bk-field bk-wide"><label for="bk-msg">Message <small>(facultatif)</small></label><textarea id="bk-msg" name="message" placeholder="Une précision pour l'agence ?"></textarea></div>
+            <div class="bk-field bk-wide"><label for="bk-msg">Message</label><textarea id="bk-msg" name="message" required placeholder="Heure d'arrivée, question, précision pour l'agence…"></textarea></div>
           </div>
         </fieldset>
         <input type="text" name="_honey" class="bk-honey" tabindex="-1" autocomplete="off" aria-hidden="true">
