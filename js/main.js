@@ -1020,7 +1020,7 @@
     };
   }
   /* retour à une autre adresse : prix selon la distance depuis l'agence (45 km maximum) */
-  const RETURN_FEES = { '8': [20, 'moins de 8 km'], '20': [40, 'de 8 à 20 km'], '45': [50, 'de 20 à 45 km'] };
+  const RETURN_FEES = { '10': [20, 'moins de 10 km'], '20': [40, 'de 10 à 20 km'], '45': [50, 'de 20 à 45 km'] };
   const returnFee = b => (b.ret === 'autre' && RETURN_FEES[b.retKm] ? RETURN_FEES[b.retKm][0] : 0);
   const returnLabel = b => {
     if (b.ret !== 'autre') return 'Même lieu qu\'au départ';
