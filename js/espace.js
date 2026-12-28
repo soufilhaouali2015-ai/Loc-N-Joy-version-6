@@ -240,15 +240,66 @@
     e.preventDefault();
     busy(e.target, async () => {
       const r = await api('admin_login', { user: $('#a-user').value.trim(), pass: $('#a-pass').value });
+      $('#a-pass').value = '';
       if (!r.ok) {
         showToast(esc(r.error || 'Identifiant ou mot de passe incorrect.'));
-        $('#a-pass').value = '';
         $('#a-pass').focus();
         return;
       }
-      showToast('Accès autorisé.');
-      loadAdmin();
+      if (r.step === 'code') return askCode(r);
+      adminIn(r);
     });
+  });
+
+  /* étape 2 : code à 6 chiffres envoyé par email */
+  function codeStep(on) {
+    $('#adminForm').hidden = on;
+    $('#adminCodeForm').hidden = !on;
+    $('#a-code').value = '';
+  }
+  function askCode(r) {
+    const info = $('#codeInfo');
+    info.classList.toggle('warn', !r.sent);
+    info.innerHTML = r.sent
+      ? `Code envoyé à <b>${esc(r.to)}</b>. Il marche 10&nbsp;minutes.`
+      : `L'email n'a pas pu partir depuis l'hébergement. Utilisez votre <b>code de secours</b>, ou réessayez dans une minute.`;
+    codeStep(true);
+    $('#a-code').focus();
+  }
+  function adminIn(r) {
+    codeStep(false);
+    showToast(r.usedBackup ? 'Accès autorisé. Code de secours utilisé : créez-en un nouveau (bouton « Code de secours »).' : 'Accès autorisé.');
+    loadAdmin();
+  }
+  $('#adminCodeForm').addEventListener('submit', e => {
+    e.preventDefault();
+    busy(e.target, async () => {
+      const r = await api('admin_code', { code: $('#a-code').value });
+      if (r.ok) return adminIn(r);
+      showToast(esc(r.error || 'Code incorrect.'));
+      $('#a-code').value = '';
+      if (/Recommencez|Reconnectez/.test(r.error || '')) { codeStep(false); $('#a-pass').focus(); }
+      else $('#a-code').focus();
+    });
+  });
+  $('#codeResend').addEventListener('click', async () => {
+    const r = await api('admin_resend');
+    if (r.ok) { askCode(r); showToast(r.sent ? 'Nouveau code envoyé.' : 'L\'email n\'a pas pu partir.'); }
+    else {
+      showToast(esc(r.error || 'Envoi impossible.'));
+      if (/Recommencez/.test(r.error || '')) codeStep(false);
+    }
+  });
+  $('#codeBack').addEventListener('click', () => { codeStep(false); $('#a-pass').focus(); });
+
+  $('#adminBackup').addEventListener('click', async () => {
+    if (!confirm('Créer un nouveau code de secours ? L\'ancien ne marchera plus.')) return;
+    const pass = prompt('Pour confirmer, tapez votre mot de passe admin :');
+    if (!pass) return;
+    const r = await api('admin_backup', { pass });
+    if (!r.ok) { showToast(esc(r.error || 'Création impossible.')); return; }
+    prompt('Votre nouveau code de secours (notez-le sur papier, il ne sera plus affiché) :', r.code);
+    loadAdmin(true);
   });
 
   function renderSecurity(sec) {
@@ -257,8 +308,9 @@
     const parts = [];
     if (sec.last) parts.push(`Connexion précédente : ${hhmm(sec.last.at)} (adresse ${esc(sec.last.ip)})`);
     if (sec.fails) parts.push(`<b>${sec.fails} essai${sec.fails > 1 ? 's' : ''} de mot de passe raté${sec.fails > 1 ? 's' : ''}</b> depuis cette connexion`);
+    if (sec.noBackup) parts.push('<b>Plus de code de secours</b> : créez-en un (bouton « Code de secours »)');
     box.innerHTML = parts.join(' · ');
-    box.classList.toggle('warn', sec.fails > 0);
+    box.classList.toggle('warn', sec.fails > 0 || !!sec.noBackup);
     box.hidden = !parts.length;
   }
 

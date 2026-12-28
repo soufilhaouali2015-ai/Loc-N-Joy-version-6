@@ -72,6 +72,11 @@ appareil.
   serveur, limite d'essais en cas d'erreurs répétées.
 - Mot de passe admin : changeable depuis l'espace admin (« Changer le mot de passe »). Le changer
   déconnecte tous les autres appareils.
+- Connexion admin en deux étapes : mot de passe, puis code à 6 chiffres envoyé à
+  locnjoy75@gmail.com (fonction `mail()` de l'hébergement, valable 10 min, 5 essais).
+  Code de secours (SECOURS-XXXX-XXXX, une seule fois) si l'email n'arrive pas ; un nouveau
+  se crée depuis l'admin (bouton « Code de secours »). En dernier recours, mettre
+  `ADMIN_2FA = false` dans `api/config.php`.
 - Demande sans réponse de l'admin sous 3 h : refusée automatiquement (« Refusée (sans
   réponse) » dans l'admin, « Refusée » côté client). L'admin affiche le temps restant.
 - Session admin : fermée après 2 h sans activité (12 h au maximum). 5 erreurs de mot de

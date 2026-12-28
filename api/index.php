@@ -126,6 +126,69 @@ function is_admin() {
   $_SESSION['admin_seen'] = $now;
   return true;
 }
+/* ---------- double vérification par email ---------- */
+const CODE_TTL = 600;        // le code reçu par email marche 10 min
+const CODE_TRIES = 5;        // 5 essais par code
+function backup_hash() {
+  $a = store_read('admin');
+  return array_key_exists('backup', $a) ? (string)$a['backup'] : ADMIN_BACKUP_INITIAL_HASH;
+}
+function mask_email(string $e) {
+  [$u, $d] = array_pad(explode('@', $e, 2), 2, '');
+  return substr($u, 0, 3) . str_repeat('•', max(2, strlen($u) - 3)) . '@' . $d;
+}
+function send_admin_code(string $code) {
+  $host = preg_replace('/^www\./i', '', explode(':', (string)($_SERVER['HTTP_HOST'] ?? 'locnjoy.com'))[0]);
+  if (!preg_match('/^[a-z0-9.-]+$/i', $host)) $host = 'locnjoy.com';
+  $from = 'no-reply@' . $host;
+  $subject = '=?UTF-8?B?' . base64_encode("Loc'N'Joy · code de connexion admin : $code") . '?=';
+  $body = "Bonjour,
+
+"
+    . "Votre code de connexion à l'espace admin Loc'N'Joy : $code
+
+"
+    . "Il marche 10 minutes, une seule fois.
+"
+    . "Demandé le " . date('d/m/Y à H:i') . " (adresse " . masked_ip() . ").
+
+"
+    . "Si ce n'est pas vous : quelqu'un connaît votre mot de passe admin.
+"
+    . "Connectez-vous et changez-le tout de suite (« Changer le mot de passe »).
+";
+  $headers = "From: Loc'N'Joy <$from>
+Reply-To: " . ADMIN_EMAIL . "
+MIME-Version: 1.0
+"
+    . "Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit";
+  if (!function_exists('mail')) return false;
+  $ok = @mail(ADMIN_EMAIL, $subject, $body, $headers, '-f' . $from);
+  if (!$ok) $ok = @mail(ADMIN_EMAIL, $subject, $body, $headers);
+  return (bool)$ok;
+}
+/* ouvre la session admin (après mot de passe + code) */
+function admin_open_session() {
+  session_regenerate_id(true);
+  $sec = store_update('admin', function (&$a) {
+    $before = ['last' => $a['logins'][0] ?? null, 'fails' => (int)($a['fails'] ?? 0)];
+    $a['fails'] = 0;
+    $a['logins'] = array_slice(array_merge([['at' => date('c'), 'ip' => masked_ip()]], $a['logins'] ?? []), 0, 10);
+    return $before;
+  });
+  unset($_SESSION['admin_2fa']);
+  $_SESSION['admin_at'] = $_SESSION['admin_seen'] = time();
+  $_SESSION['admin_gen'] = admin_gen();
+  $_SESSION['admin_sec'] = $sec + ['noBackup' => backup_hash() === ''];
+}
+function new_admin_code() {
+  $code = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+  $_SESSION['admin_2fa'] = ['hash' => hash('sha256', $code), 'exp' => time() + CODE_TTL, 'tries' => 0,
+    'sent' => time(), 'sends' => (int)($_SESSION['admin_2fa']['sends'] ?? 0) + 1, 'gen' => admin_gen()];
+  return send_admin_code($code);
+}
+
 function masked_ip() {
   $ip = client_ip();
   if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) return preg_replace('/\.\d+$/', '.x', $ip);
@@ -298,21 +361,61 @@ switch ($action) {
       throttle('admin-fail', 1000, 900);
       fail('Identifiant ou mot de passe incorrect.', 401);
     }
+    if (!ADMIN_2FA) { admin_open_session(); out(['ok' => true]); }
+    // mot de passe bon : il faut encore le code envoyé par email
+    throttle('admin-code-send', 10, 3600);
     session_regenerate_id(true);
-    $sec = store_update('admin', function (&$a) {
-      $before = ['last' => $a['logins'][0] ?? null, 'fails' => (int)($a['fails'] ?? 0)];
-      $a['fails'] = 0;
-      $a['logins'] = array_slice(array_merge([['at' => date('c'), 'ip' => masked_ip()]], $a['logins'] ?? []), 0, 10);
-      return $before;
-    });
-    $_SESSION['admin_at'] = $_SESSION['admin_seen'] = time();
-    $_SESSION['admin_gen'] = admin_gen();
-    $_SESSION['admin_sec'] = $sec;
-    out(['ok' => true]);
+    unset($_SESSION['admin_2fa']);
+    $sent = new_admin_code();
+    out(['ok' => true, 'step' => 'code', 'sent' => $sent, 'to' => mask_email(ADMIN_EMAIL)]);
+  }
+
+  case 'admin_code': {
+    $p = $_SESSION['admin_2fa'] ?? null;
+    if (!$p || ($p['gen'] ?? -1) !== admin_gen()) fail('Recommencez la connexion (identifiant et mot de passe).', 401);
+    throttle_check('admin-code-fail', 10, 900);
+    $code = strtoupper(preg_replace('/\s+/', '', str($in['code'] ?? '', 40)));
+    if (preg_match('/^\d{6}$/', $code)) {
+      if (time() > $p['exp']) { unset($_SESSION['admin_2fa']); fail('Code expiré. Reconnectez-vous pour en recevoir un nouveau.', 401); }
+      if (hash_equals($p['hash'], hash('sha256', $code))) { admin_open_session(); out(['ok' => true]); }
+    } elseif ($code !== '' && backup_hash() !== '' && password_verify($code, backup_hash())) {
+      store_update('admin', function (&$a) { $a['backup'] = ''; });   // code de secours : une seule fois
+      admin_open_session();
+      out(['ok' => true, 'usedBackup' => true]);
+    }
+    throttle('admin-code-fail', 1000, 900);
+    $_SESSION['admin_2fa']['tries'] = ($p['tries'] ?? 0) + 1;
+    if ($_SESSION['admin_2fa']['tries'] >= CODE_TRIES) {
+      unset($_SESSION['admin_2fa']);
+      fail('Trop d\'erreurs. Reconnectez-vous pour recevoir un nouveau code.', 401);
+    }
+    fail('Code incorrect.', 401);
+  }
+
+  case 'admin_resend': {
+    $p = $_SESSION['admin_2fa'] ?? null;
+    if (!$p || ($p['gen'] ?? -1) !== admin_gen()) fail('Recommencez la connexion (identifiant et mot de passe).', 401);
+    if (time() - ($p['sent'] ?? 0) < 60) fail('Patientez une minute avant de redemander un code.', 429);
+    if (($p['sends'] ?? 0) >= 4) fail('Trop de codes envoyés. Reconnectez-vous plus tard.', 429);
+    throttle('admin-code-send', 10, 3600);
+    out(['ok' => true, 'sent' => new_admin_code(), 'to' => mask_email(ADMIN_EMAIL)]);
+  }
+
+  case 'admin_backup': {
+    need_admin();
+    throttle_check('admin-fail', 5, 900);
+    if (!password_verify((string)($in['pass'] ?? ''), admin_hash())) { throttle('admin-fail', 1000, 900); fail('Mot de passe incorrect.', 401); }
+    $abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    $c = '';
+    for ($i = 0; $i < 8; $i++) $c .= $abc[random_int(0, strlen($abc) - 1)];
+    $code = 'SECOURS-' . substr($c, 0, 4) . '-' . substr($c, 4);
+    store_update('admin', function (&$a) use ($code) { $a['backup'] = password_hash($code, PASSWORD_DEFAULT); });
+    if (isset($_SESSION['admin_sec'])) $_SESSION['admin_sec']['noBackup'] = false;
+    out(['ok' => true, 'code' => $code]);
   }
 
   case 'admin_logout': {
-    unset($_SESSION['admin_at'], $_SESSION['admin_seen'], $_SESSION['admin_gen'], $_SESSION['admin_sec']);
+    unset($_SESSION['admin_at'], $_SESSION['admin_seen'], $_SESSION['admin_gen'], $_SESSION['admin_sec'], $_SESSION['admin_2fa']);
     out(['ok' => true]);
   }
 

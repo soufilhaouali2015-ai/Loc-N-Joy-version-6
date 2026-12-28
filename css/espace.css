@@ -211,6 +211,14 @@
 .admin-sec.warn { color: #e5484d; }
 .sub.late { color: #FFA928; font-weight: 600; }
 
+/* Espace admin : code reçu par email */
+.code-info { margin: -.4rem 0 1.2rem; padding: .9rem 1.1rem; border-radius: 12px; font-size: .9rem; line-height: 1.5;
+  background: rgba(255, 169, 40, .1); border: 1px solid rgba(255, 169, 40, .35); color: var(--lane); }
+.code-info.warn { background: rgba(229, 72, 77, .12); border-color: rgba(229, 72, 77, .45); }
+#a-code { font-size: 1.4rem; letter-spacing: .35em; text-align: center; }
+.link-btn { background: none; border: 0; padding: 0; color: #FFA928; font: inherit; text-decoration: underline; cursor: pointer; }
+.auth-note .link-btn { margin-top: .5rem; }
+
 /* Espace : rattacher une réservation */
 .claim-form { margin-top: 28px; display: grid; gap: 10px; max-width: 560px; }
 .claim-form label { font-size: .92rem; opacity: .8; }

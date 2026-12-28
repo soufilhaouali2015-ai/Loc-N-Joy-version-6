@@ -702,7 +702,6 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
 .sh-3 { animation: shFloat 10s ease-in-out 2s infinite; }
 .sh-4 { fill: rgba(255, 169, 40, .1); stroke: none; animation: shFloat 8s ease-in-out .5s infinite; }
 .sh-5 { stroke: rgba(226, 61, 46, .3); }
-.sh-6 { fill: rgba(232, 228, 216, .1); stroke: none; font-family: var(--font-data); font-size: 20px; letter-spacing: .3em; }
 @keyframes shFloat { 50% { transform: translateY(-16px); } }
 
 .footer-top { position: relative; z-index: 2; padding: 14vh 6vw 8vh; }

@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261229">
-<link rel="stylesheet" href="css/espace.css?v=20261229">
+<link rel="stylesheet" href="css/style.css?v=20261230">
+<link rel="stylesheet" href="css/espace.css?v=20261230">
 </head>
 <body class="page-espace">
 
@@ -197,6 +197,19 @@
             <span class="btn-label"><span>Déverrouiller</span><span aria-hidden="true">Déverrouiller</span></span>
           </button>
         </form>
+
+        <!-- étape 2 : code reçu par email -->
+        <form id="adminCodeForm" autocomplete="off" hidden>
+          <p class="code-info" id="codeInfo">Un code à 6 chiffres vient d'être envoyé par email.</p>
+          <div class="field"><label for="a-code">Code reçu par email</label><input type="text" id="a-code" required inputmode="numeric" autocomplete="one-time-code" maxlength="30" placeholder="123456"></div>
+          <button class="btn btn-block" type="submit">
+            <span class="btn-fill"></span>
+            <span class="btn-label"><span>Valider le code</span><span aria-hidden="true">Valider le code</span></span>
+          </button>
+          <p class="auth-note">Rien reçu&nbsp;? Regardez dans les spams, puis <button type="button" class="link-btn" id="codeResend">renvoyer un code</button>.<br>
+            Email bloqué&nbsp;? Tapez votre <b>code de secours</b> (SECOURS-…) à la place.<br>
+            <button type="button" class="link-btn" id="codeBack">← Recommencer</button></p>
+        </form>
       </div>
     </div>
   </section>
@@ -217,6 +230,7 @@
             <span class="btn-label"><span>Exporter en CSV</span><span aria-hidden="true">Exporter en CSV</span></span>
           </button>
           <button class="btn-ghost" id="adminPass">Changer le mot de passe</button>
+          <button class="btn-ghost" id="adminBackup">Code de secours</button>
           <button class="btn-ghost" id="adminLogout">Déconnexion</button>
         </div>
       </div>
@@ -264,6 +278,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/espace.js?v=20261229" defer></script>
+<script src="js/espace.js?v=20261230" defer></script>
 </body>
 </html>
