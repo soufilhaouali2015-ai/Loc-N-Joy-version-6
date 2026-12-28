@@ -70,7 +70,13 @@ appareil.
   réservations.
 - Mots de passe chiffrés (`password_hash`), connexion admin vérifiée par le
   serveur, limite d'essais en cas d'erreurs répétées.
-- Mot de passe admin : changeable depuis l'espace admin (« Changer le mot de passe »).
+- Mot de passe admin : changeable depuis l'espace admin (« Changer le mot de passe »). Le changer
+  déconnecte tous les autres appareils.
+- Demande sans réponse de l'admin sous 3 h : refusée automatiquement (« Refusée (sans
+  réponse) » dans l'admin, « Refusée » côté client). L'admin affiche le temps restant.
+- Session admin : fermée après 2 h sans activité (12 h au maximum). 5 erreurs de mot de
+  passe = blocage 15 min par adresse, 30 erreurs/h toutes adresses confondues ; la
+  connexion précédente et les essais ratés sont affichés à l'admin.
 - Une réservation faite sans être connecté s'ajoute au compte avec sa référence
   (même email que le compte).
 - Vérifier que PHP marche sur l'hébergement : ouvrir `/api/index.php?a=ping`,

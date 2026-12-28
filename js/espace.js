@@ -183,11 +183,25 @@
     show('client-dash');
   }
 
-  const STATUS = { wait: ['wait', 'En attente'], ok: ['ok', 'Confirmée'], no: ['no', 'Refusée'], done: ['done', 'Terminée'] };
+  const STATUS = { wait: ['wait', 'En attente'], ok: ['ok', 'Acceptée'], no: ['no', 'Refusée'], done: ['done', 'Terminée'] };
+  const statusOf = (r, admin) => {
+    const [cls, label] = STATUS[r.status] || STATUS.wait;
+    return [cls, r.status === 'no' && r.auto ? (admin ? 'Refusée (sans réponse)' : 'Refusée') : label];
+  };
+  let pendingHours = 3;
+  /* temps restant avant le refus automatique d'une demande en attente */
+  const deadline = r => { const t = Date.parse(r.createdAt || ''); return isNaN(t) ? null : t + pendingHours * 3600e3; };
+  const timeLeft = r => {
+    const d = deadline(r);
+    if (!d) return '';
+    const min = Math.max(0, Math.round((d - Date.now()) / 60000));
+    return min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`;
+  };
+  const hhmm = t => new Date(t).toLocaleString('fr-FR', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
   const plural = n => `${n || 0} jour${(n || 0) > 1 ? 's' : ''}`;
 
   function resCard(r) {
-    const [cls, label] = STATUS[r.status] || STATUS.wait;
+    const [cls, label] = statusOf(r, false);
     return `
       <article class="res-card">
         <div class="res-main">
@@ -212,9 +226,12 @@
     const r = await api('admin_list');
     if (!r.ok) {
       if (!silent) showToast(esc(r.error || 'Session admin expirée.'));
+      if (!$(VIEWS['admin-dash']).hidden) { showToast('Session admin expirée. Reconnectez-vous.'); route('admin'); }
       return false;
     }
     adminList = r.reservations || [];
+    pendingHours = r.pendingHours || 3;
+    renderSecurity(r.security);
     renderAdmin();
     return true;
   }
@@ -233,6 +250,22 @@
       loadAdmin();
     });
   });
+
+  function renderSecurity(sec) {
+    const box = $('#adminSec');
+    if (!sec) { box.hidden = true; return; }
+    const parts = [];
+    if (sec.last) parts.push(`Connexion précédente : ${hhmm(sec.last.at)} (adresse ${esc(sec.last.ip)})`);
+    if (sec.fails) parts.push(`<b>${sec.fails} essai${sec.fails > 1 ? 's' : ''} de mot de passe raté${sec.fails > 1 ? 's' : ''}</b> depuis cette connexion`);
+    box.innerHTML = parts.join(' · ');
+    box.classList.toggle('warn', sec.fails > 0);
+    box.hidden = !parts.length;
+  }
+
+  /* l'espace admin se met à jour tout seul chaque minute (nouvelles demandes, comptes à rebours) */
+  setInterval(() => {
+    if (!$(VIEWS['admin-dash']).hidden && document.visibilityState === 'visible' && detail.hidden) loadAdmin(true);
+  }, 60000);
 
   $('#adminLogout').addEventListener('click', async () => {
     await api('admin_logout');
@@ -288,8 +321,9 @@
     const rows = $('#adminRows');
     $('#adminEmpty').hidden = list.length > 0;
     rows.innerHTML = list.map(r => {
-      const [cls, label] = STATUS[r.status] || STATUS.wait;
+      const [cls, label] = statusOf(r, true);
       const id = esc(r.id);
+      const wait = r.status === 'wait' ? `<span class="sub late">Refus auto dans ${timeLeft(r)}</span>` : '';
       return `
       <tr>
         <td><b>${id}</b><span class="sub">${frDate(r.created)}</span></td>
@@ -297,11 +331,11 @@
         <td>${esc(r.car || '—')}<span class="sub">${esc(r.cat || '')}</span></td>
         <td>${frWhen(r.from, r.fromTime)} → ${frWhen(r.to, r.toTime)}<span class="sub">${plural(r.days)}</span></td>
         <td class="num">${EUR(r.total || 0)}</td>
-        <td><span class="badge ${cls}">${label}</span></td>
+        <td><span class="badge ${cls}">${label}</span>${wait}</td>
         <td>
           <div class="row-actions">
             <button class="icon-btn" data-act="view" data-id="${id}" title="Voir le détail" aria-label="Voir le détail">👁</button>
-            <button class="icon-btn ok" data-act="ok" data-id="${id}" title="Confirmer" aria-label="Confirmer">✓</button>
+            <button class="icon-btn ok" data-act="ok" data-id="${id}" title="Accepter" aria-label="Accepter">✓</button>
             <button class="icon-btn" data-act="done" data-id="${id}" title="Marquer terminée" aria-label="Marquer terminée">🏁</button>
             <button class="icon-btn danger" data-act="no" data-id="${id}" title="Refuser" aria-label="Refuser">✕</button>
             <button class="icon-btn danger" data-act="del" data-id="${id}" title="Supprimer" aria-label="Supprimer">🗑</button>
@@ -321,9 +355,13 @@
       showToast('Réservation supprimée.');
       return loadAdmin();
     }
-    const labels = { ok: 'confirmée', no: 'refusée', done: 'marquée terminée' };
+    const labels = { ok: 'acceptée', no: 'refusée', done: 'marquée terminée' };
     const r = await api('admin_update', { id, status: act });
-    if (!r.ok) { showToast(esc(r.error || 'Modification impossible.')); return; }
+    if (!r.ok) {
+      showToast(esc(r.error || 'Modification impossible.'));
+      if (/Session/.test(r.error || '')) route('admin');
+      return;
+    }
     showToast(`Réservation <b>${esc(id)}</b> ${labels[act]}.`);
     loadAdmin();
   }
@@ -342,11 +380,11 @@
   function showDetail(id) {
     const r = adminList.find(x => x.id === id);
     if (!r) return;
-    const [cls, label] = STATUS[r.status] || STATUS.wait;
+    const [cls, label] = statusOf(r, true);
     $('#detailBody').innerHTML = `
       <span class="badge ${cls}">${label}</span>
       <h3 class="modal-title" id="detailTitle">${esc(r.car || 'Demande de réservation')}</h3>
-      <p class="d-ref">${esc(r.id)} · reçue le ${frDate(r.created)}</p>
+      <p class="d-ref">${esc(r.id)} · reçue le ${r.createdAt ? hhmm(r.createdAt) : frDate(r.created)}${r.status === 'wait' && deadline(r) ? ` · <b>à traiter avant ${hhmm(deadline(r))}</b>` : ''}</p>
       <div class="d-grid">
         ${info('Client', r.name)}${info('Email', r.email)}
         ${info('Téléphone', r.phone)}${info('Catégorie', r.cat)}
@@ -358,7 +396,7 @@
       ${r.notes ? `<div class="d-block">${info('Message du client', r.notes)}</div>` : ''}
       <div class="d-total"><span>Total estimé</span><b>${EUR(r.total || 0)}</b></div>
       <div class="d-actions">
-        <button class="btn-ghost ok" data-d="ok">Confirmer</button>
+        <button class="btn-ghost ok" data-d="ok">Accepter</button>
         <button class="btn-ghost" data-d="done">Terminer</button>
         <button class="btn-ghost danger" data-d="no">Refuser</button>
       </div>`;

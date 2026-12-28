@@ -140,7 +140,7 @@
 .empty-state p { color: var(--grey-l); margin-bottom: 1.4rem; }
 
 /* ---- badges de statut ---- */
-.badge { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .7rem; border-radius: 100px;
+.badge { display: inline-flex; justify-self: start; align-self: start; width: max-content; align-items: center; gap: .4rem; padding: .3rem .7rem; border-radius: 100px;
   font-family: var(--font-data); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase;
   border: 1px solid currentColor; white-space: nowrap; }
 .badge.wait { color: var(--beam); }
@@ -205,6 +205,11 @@
   .view { animation: none; }
   .portal-card:hover, .kpi:hover, .res-card:hover, .icon-btn:hover { transform: none; }
 }
+
+/* Espace admin : sécurité et délai de réponse */
+.admin-sec { margin-top: .6rem; font-size: .82rem; color: var(--grey-l); }
+.admin-sec.warn { color: #e5484d; }
+.sub.late { color: #FFA928; font-weight: 600; }
 
 /* Espace : rattacher une réservation */
 .claim-form { margin-top: 28px; display: grid; gap: 10px; max-width: 560px; }

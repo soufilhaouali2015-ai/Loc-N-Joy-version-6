@@ -7,16 +7,21 @@
    Les données sont rangées dans api/data/ (créé tout seul, protégé).
    ========================================================================== */
 define('LNJ', 1);
+date_default_timezone_set('Europe/Paris');
 require __DIR__ . '/config.php';
 
 const DATA_DIR = __DIR__ . '/data';
 const GUARD = "<?php http_response_code(404); exit; ?>\n";
-const ADMIN_TTL = 12 * 3600;            // session admin : 12 h
+const ADMIN_MAX = 12 * 3600;            // session admin : 12 h au maximum
+const ADMIN_IDLE = 2 * 3600;            // … et fermée après 2 h sans activité
 const CLIENT_TTL = 30 * 24 * 3600;      // session particulier : 30 jours
+const PENDING_TTL = 3 * 3600;           // sans réponse sous 3 h : demande refusée automatiquement
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: same-origin');
 
 /* ---------- réponses ---------- */
 function out($data, int $code = 200) { http_response_code($code); echo json_encode($data, JSON_UNESCAPED_UNICODE); exit; }
@@ -63,8 +68,8 @@ function store_update(string $name, callable $fn) {
 
 /* ---------- anti-abus : limite d'essais par adresse IP ---------- */
 function client_ip() { return $_SERVER['REMOTE_ADDR'] ?? '0'; }
-function throttle(string $what, int $max, int $window) {
-  $key = hash('sha256', client_ip() . '|' . $what);
+function throttle(string $what, int $max, int $window, bool $perIp = true) {
+  $key = hash('sha256', ($perIp ? client_ip() : '*') . '|' . $what);
   $now = time();
   $blocked = store_update('throttle', function (&$d) use ($key, $max, $window, $now) {
     foreach ($d as $k => $list) {                       // ménage
@@ -77,6 +82,14 @@ function throttle(string $what, int $max, int $window) {
     return false;
   });
   if ($blocked) fail('Trop de tentatives. Réessayez dans quelques minutes.', 429);
+}
+
+/* vérifie le blocage SANS compter d'essai : à appeler avant de tester un mot de passe */
+function throttle_check(string $what, int $max, int $window, bool $perIp = true) {
+  $key = hash('sha256', ($perIp ? client_ip() : '*') . '|' . $what);
+  $now = time();
+  $recent = array_filter(store_read('throttle')[$key] ?? [], fn($t) => $t > $now - $window);
+  if (count($recent) >= $max) fail('Trop de tentatives. Réessayez dans quelques minutes.', 429);
 }
 
 /* ---------- entrée ---------- */
@@ -102,8 +115,37 @@ function start_session() {
   session_set_cookie_params(['lifetime' => CLIENT_TTL, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
   session_start();
 }
+function admin_gen() { return (int)(store_read('admin')['gen'] ?? 0); }
 function is_admin() {
-  return !empty($_SESSION['admin_at']) && time() - $_SESSION['admin_at'] < ADMIN_TTL;
+  if (empty($_SESSION['admin_at'])) return false;
+  $now = time();
+  $expired = $now - $_SESSION['admin_at'] > ADMIN_MAX
+    || $now - ($_SESSION['admin_seen'] ?? 0) > ADMIN_IDLE
+    || ($_SESSION['admin_gen'] ?? -1) !== admin_gen();
+  if ($expired) { unset($_SESSION['admin_at'], $_SESSION['admin_seen'], $_SESSION['admin_gen'], $_SESSION['admin_sec']); return false; }
+  $_SESSION['admin_seen'] = $now;
+  return true;
+}
+function masked_ip() {
+  $ip = client_ip();
+  if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) return preg_replace('/\.\d+$/', '.x', $ip);
+  $parts = explode(':', $ip);
+  return implode(':', array_slice($parts, 0, 3)) . ':…';
+}
+
+/* demandes restées sans réponse 3 h : refusées automatiquement */
+function expire_pending() {
+  $now = time();
+  $late = fn($r) => ($r['status'] ?? '') === 'wait' && ($t = strtotime($r['createdAt'] ?? '')) && $now - $t >= PENDING_TTL;
+  if (!array_filter(store_read('reservations'), $late)) return;
+  store_update('reservations', function (&$list) use ($late) {
+    foreach ($list as &$r) {
+      if (!$late($r)) continue;
+      $r['status'] = 'no';
+      $r['auto'] = true;
+      $r['decidedAt'] = date('c', strtotime($r['createdAt']) + PENDING_TTL);
+    }
+  });
 }
 function need_admin() { if (!is_admin()) fail('Session admin expirée. Reconnectez-vous.', 401); }
 function current_user() {
@@ -164,10 +206,11 @@ switch ($action) {
   case 'login': {
     $email = strtolower(str($in['email'] ?? '', 160));
     $pass = (string)($in['pass'] ?? '');
+    throttle_check('login-fail', 8, 900);
     $found = null;
     foreach (store_read('users') as $u) if ($u['email'] === $email) { $found = $u; break; }
     if (!$found || !password_verify($pass, $found['hash'])) {
-      throttle('login-fail', 8, 900);
+      throttle('login-fail', 1000, 900);
       fail('Email ou mot de passe incorrect.', 401);
     }
     session_regenerate_id(true);
@@ -183,6 +226,7 @@ switch ($action) {
   case 'me': {
     $u = current_user();
     if (!$u) out(['ok' => true, 'user' => null, 'admin' => is_admin()]);
+    expire_pending();
     $mine = array_values(array_filter(store_read('reservations'), fn($r) => ($r['uid'] ?? '') === $u['id']));
     foreach ($mine as &$r) unset($r['uid']);
     out(['ok' => true, 'user' => public_user($u), 'reservations' => $mine, 'admin' => is_admin()]);
@@ -246,34 +290,52 @@ switch ($action) {
   case 'admin_login': {
     $user = strtolower(str($in['user'] ?? '', 160));
     $pass = (string)($in['pass'] ?? '');
+    throttle_check('admin-fail', 5, 900);                // cette adresse : 5 erreurs / 15 min
+    throttle_check('admin-fail-all', 30, 3600, false);   // toutes adresses : 30 erreurs / h
     if ($user !== strtolower(ADMIN_EMAIL) || !password_verify($pass, admin_hash())) {
-      throttle('admin-fail', 6, 900);
+      store_update('admin', function (&$a) { $a['fails'] = (int)($a['fails'] ?? 0) + 1; });
+      throttle('admin-fail-all', 1000, 3600, false);
+      throttle('admin-fail', 1000, 900);
       fail('Identifiant ou mot de passe incorrect.', 401);
     }
     session_regenerate_id(true);
-    $_SESSION['admin_at'] = time();
+    $sec = store_update('admin', function (&$a) {
+      $before = ['last' => $a['logins'][0] ?? null, 'fails' => (int)($a['fails'] ?? 0)];
+      $a['fails'] = 0;
+      $a['logins'] = array_slice(array_merge([['at' => date('c'), 'ip' => masked_ip()]], $a['logins'] ?? []), 0, 10);
+      return $before;
+    });
+    $_SESSION['admin_at'] = $_SESSION['admin_seen'] = time();
+    $_SESSION['admin_gen'] = admin_gen();
+    $_SESSION['admin_sec'] = $sec;
     out(['ok' => true]);
   }
 
   case 'admin_logout': {
-    unset($_SESSION['admin_at']);
+    unset($_SESSION['admin_at'], $_SESSION['admin_seen'], $_SESSION['admin_gen'], $_SESSION['admin_sec']);
     out(['ok' => true]);
   }
 
   case 'admin_list': {
     need_admin();
+    expire_pending();
     $list = store_read('reservations');
     foreach ($list as &$r) unset($r['uid']);
-    out(['ok' => true, 'reservations' => $list]);
+    out(['ok' => true, 'reservations' => $list, 'pendingHours' => PENDING_TTL / 3600, 'security' => $_SESSION['admin_sec'] ?? null]);
   }
 
   case 'admin_update': {
     need_admin();
     $id = str($in['id'] ?? '', 40);
     $status = (string)($in['status'] ?? '');
-    if (!in_array($status, ['wait', 'ok', 'no', 'done'], true)) fail('Statut invalide.');
+    if (!in_array($status, ['ok', 'no', 'done'], true)) fail('Statut invalide.');
     $found = store_update('reservations', function (&$list) use ($id, $status) {
-      foreach ($list as &$r) if ($r['id'] === $id) { $r['status'] = $status; return true; }
+      foreach ($list as &$r) if ($r['id'] === $id) {
+        $r['status'] = $status;
+        $r['auto'] = false;
+        $r['decidedAt'] = date('c');
+        return true;
+      }
       return false;
     });
     if (!$found) fail('Réservation introuvable.', 404);
@@ -291,11 +353,17 @@ switch ($action) {
 
   case 'admin_password': {
     need_admin();
+    throttle_check('admin-fail', 5, 900);
     $old = (string)($in['old'] ?? '');
     $new = (string)($in['new'] ?? '');
-    if (!password_verify($old, admin_hash())) { throttle('admin-fail', 6, 900); fail('Mot de passe actuel incorrect.', 401); }
+    if (!password_verify($old, admin_hash())) { throttle('admin-fail', 1000, 900); fail('Mot de passe actuel incorrect.', 401); }
     if (strlen($new) < 10 || strlen($new) > 200) fail('Le nouveau mot de passe doit faire au moins 10 caractères.');
-    store_update('admin', function (&$a) use ($new) { $a['hash'] = password_hash($new, PASSWORD_DEFAULT); });
+    $gen = store_update('admin', function (&$a) use ($new) {
+      $a['hash'] = password_hash($new, PASSWORD_DEFAULT);
+      $a['gen'] = (int)($a['gen'] ?? 0) + 1;
+      return $a['gen'];
+    });
+    $_SESSION['admin_gen'] = $gen;   // cet appareil reste connecté, les autres sont déconnectés
     out(['ok' => true]);
   }
 

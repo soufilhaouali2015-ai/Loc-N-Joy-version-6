@@ -1171,6 +1171,8 @@
         'email': email,
         'Téléphone': phone,
         'Message': notes || '—',
+        'À accepter avant': new Date(Date.now() + 3 * 3600e3).toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ' (sinon refusée automatiquement)',
+        'Espace admin': new URL('espace.html?espace=admin', location.href).href,
       };
       const subject = `Réservation ${ref} · ${b.v.name} · ${fmtDT(b.from)}`;
       const send = $('#bk-send');
