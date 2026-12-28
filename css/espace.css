@@ -219,6 +219,18 @@
 .link-btn { background: none; border: 0; padding: 0; color: #FFA928; font: inherit; text-decoration: underline; cursor: pointer; }
 .auth-note .link-btn { margin-top: .5rem; }
 
+/* Espace admin : import des anciennes demandes */
+.imp-help { color: var(--grey-l); font-size: .92rem; line-height: 1.5; }
+.imp-steps { margin: 0 0 .4rem 1.1rem; display: grid; gap: .5rem; font-size: .88rem; line-height: 1.5; color: var(--lane); }
+.imp-text { width: 100%; padding: .9rem 1rem; border-radius: 12px; resize: vertical; font: inherit; font-size: .85rem;
+  color: var(--lane); background: rgba(232, 228, 216, .05); border: 1px solid rgba(232, 228, 216, .15); }
+.imp-text:focus { outline: none; border-color: #FFA928; }
+.imp-file { display: flex; align-items: center; gap: .6rem; font-size: .88rem; color: var(--grey-l); cursor: pointer; }
+.imp-file input { max-width: 100%; color: var(--grey-l); }
+.imp-result { font-size: .9rem; line-height: 1.5; color: var(--lane); min-height: 1.4em; }
+.imp-result ul { margin: .4rem 0 0 1.1rem; max-height: 9.5rem; overflow: auto; font-size: .82rem; color: var(--grey-l); }
+.sub.old { color: var(--grey-l); }
+
 /* Espace : rattacher une réservation */
 .claim-form { margin-top: 28px; display: grid; gap: 10px; max-width: 560px; }
 .claim-form label { font-size: .92rem; opacity: .8; }

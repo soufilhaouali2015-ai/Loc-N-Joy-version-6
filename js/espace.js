@@ -375,7 +375,8 @@
     rows.innerHTML = list.map(r => {
       const [cls, label] = statusOf(r, true);
       const id = esc(r.id);
-      const wait = r.status === 'wait' ? `<span class="sub late">Refus auto dans ${timeLeft(r)}</span>` : '';
+      const wait = r.imported ? '<span class="sub old">Ancienne demande (importée)</span>'
+        : r.status === 'wait' ? `<span class="sub late">Refus auto dans ${timeLeft(r)}</span>` : '';
       return `
       <tr>
         <td><b>${id}</b><span class="sub">${frDate(r.created)}</span></td>
@@ -436,7 +437,7 @@
     $('#detailBody').innerHTML = `
       <span class="badge ${cls}">${label}</span>
       <h3 class="modal-title" id="detailTitle">${esc(r.car || 'Demande de réservation')}</h3>
-      <p class="d-ref">${esc(r.id)} · reçue le ${r.createdAt ? hhmm(r.createdAt) : frDate(r.created)}${r.status === 'wait' && deadline(r) ? ` · <b>à traiter avant ${hhmm(deadline(r))}</b>` : ''}</p>
+      <p class="d-ref">${esc(r.id)} · reçue le ${r.createdAt ? hhmm(r.createdAt) : frDate(r.created)}${r.imported ? ' · ancienne demande importée depuis les emails' : r.status === 'wait' && deadline(r) ? ` · <b>à traiter avant ${hhmm(deadline(r))}</b>` : ''}</p>
       <div class="d-grid">
         ${info('Client', r.name)}${info('Email', r.email)}
         ${info('Téléphone', r.phone)}${info('Catégorie', r.cat)}
@@ -460,6 +461,189 @@
     document.body.classList.add('no-scroll');
     $('#detailClose').focus();
   }
+
+  /* ======================================================================
+     Import des anciennes demandes : emails collés, fichiers .mbox / .eml
+  ====================================================================== */
+  const impModal = $('#importModal');
+  let impItems = [];
+  const openImport = () => { impModal.hidden = false; document.body.classList.add('no-scroll'); $('#impText').focus(); };
+  const closeImport = () => { impModal.hidden = true; document.body.classList.remove('no-scroll'); };
+  $('#adminImport').addEventListener('click', openImport);
+  $$('[data-imp-close]').forEach(b => b.addEventListener('click', closeImport));
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && !impModal.hidden) closeImport(); });
+
+  const LABELS = ['Référence', 'Véhicule', 'Gamme', 'Lieu de départ', 'Adresse de livraison', 'Lieu de retour', 'Frais de retour',
+    'Départ', 'Retour', 'Durée', 'Extras', 'Estimation', 'Prénom', 'Nom', 'email', 'Téléphone', 'Message', 'À accepter avant', 'Espace admin']
+    .sort((a, b) => b.length - a.length);
+  const MONTHS = ['janv', 'févr', 'mars', 'avr', 'mai', 'juin', 'juil', 'août', 'sept', 'oct', 'nov', 'déc'];
+  const norm = s => s.normalize('NFC').replace(/[\u00a0\u202f]/g, ' ');
+
+  /* texte d'un ou plusieurs emails → fiches { Référence: …, Véhicule: … } */
+  function parseRecords(text, meta = {}) {
+    const lines = norm(text).split(/\r?\n/).map(l => l.trim());
+    const recs = [];
+    let cur = null, key = null;
+    const push = () => { if (cur && cur['Référence']) recs.push(Object.assign({ _meta: meta }, cur)); };
+    const AFTER_MSG = ['À accepter avant', 'Espace admin', 'Référence'];   // dans un message, seuls ces titres coupent
+    const JUNK = /^(répondre|transférer|répondre à tous|reply|forward|.*formsubmit\.co.*|submitted .*|name\s+value)$/i;
+    for (const line of lines) {
+      if (JUNK.test(line)) continue;
+      let hit = null;
+      for (const lab of (key === 'Message' ? AFTER_MSG : LABELS)) {
+        const low = line.toLowerCase(), l2 = lab.toLowerCase();
+        if (low === l2 || low === l2 + ' :' || low === l2 + ':') { hit = [lab, '']; break; }
+        if (low.startsWith(l2) && /^(\t|\s*:\s*|\s+)\S/.test(line.slice(lab.length))) { hit = [lab, line.slice(lab.length).replace(/^[\t:\s]+/, '')]; break; }
+      }
+      if (hit) {
+        if (hit[0] === 'Référence' && cur && cur['Référence']) { push(); cur = null; }
+        cur = cur || {};
+        key = hit[0];
+        cur[key] = hit[1];
+      } else if (cur && key && line) {
+        if (/^(name|value|nom du champ|valeur)$/i.test(line)) continue;
+        cur[key] = cur[key] ? cur[key] + (key === 'Message' ? '\n' : ' ') + line : line;
+      }
+    }
+    push();
+    return recs;
+  }
+
+  const num = v => { const m = String(v || '').replace(/\s/g, '').match(/\d+(?:[.,]\d+)?/); return m ? parseFloat(m[0].replace(',', '.')) : 0; };
+  function frWhenParse(v) {
+    const m = norm(String(v || '')).toLowerCase().match(/(\d{1,2})\s+([a-zéûè]+)\.?\s+(\d{4})(?:\s+à\s+(\d{1,2})\s*h\s*(\d{2}))?/);
+    if (!m) return ['', ''];
+    const mo = MONTHS.findIndex(x => m[2].startsWith(x.slice(0, 3)));
+    if (mo < 0) return ['', ''];
+    const p = n => String(n).padStart(2, '0');
+    return [`${m[3]}-${p(mo + 1)}-${p(m[1])}`, m[4] ? `${p(m[4])}:${m[5]}` : ''];
+  }
+  /* la référence LNJ-… contient l'heure d'envoi */
+  function refTime(ref) {
+    const m = /^LNJ-([0-9A-Z]+)[0-9A-Z]{3}$/.exec(ref || '');
+    if (!m) return null;
+    const t = parseInt(m[1], 36);
+    return t > Date.parse('2024-01-01') && t < Date.now() + 864e5 ? new Date(t).toISOString() : null;
+  }
+  function toItem(f) {
+    const ref = String(f['Référence'] || '').toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    const veh = String(f['Véhicule'] || '');
+    const vm = veh.match(/^(.*?)\s*\((\d+(?:[.,]\d+)?)\s*€/);
+    const [from, fromTime] = frWhenParse(f['Départ']);
+    const [to, toTime] = frWhenParse(f['Retour']);
+    const clean = v => { v = String(v || '').trim(); return v === '—' || v === '-' ? '' : v; };
+    const place = clean(f['Lieu de départ']);
+    const extras = clean(f['Extras']);
+    let notes = clean(f['Message']);
+    if (!from && f['Départ']) notes = `Départ : ${f['Départ']} · Retour : ${f['Retour'] || '—'}` + (notes ? `\n${notes}` : '');
+    return {
+      id: ref,
+      createdAt: refTime(ref) || f._meta.date || '',
+      car: vm ? vm[1].trim() : veh.trim(), price: vm ? num(vm[2]) : 0, cat: clean(f['Gamme']),
+      pickup: /^livraison$/i.test(place) ? `Livraison : ${clean(f['Adresse de livraison'])}` : place,
+      dropoff: clean(f['Lieu de retour']),
+      from, fromTime, to, toTime,
+      days: num(f['Durée']), total: num(f['Estimation']),
+      options: extras && !/^aucun/i.test(extras) ? extras.split(/\s*,\s*/) : [],
+      name: [clean(f['Prénom']), clean(f['Nom'])].filter(Boolean).join(' '),
+      email: clean(f['email']).replace(/^mailto:/i, ''), phone: clean(f['Téléphone']), notes,
+    };
+  }
+
+  /* ---- lecture des fichiers .mbox / .eml (format des emails) ---- */
+  const bytesOf = s => Uint8Array.from(s, c => c.charCodeAt(0) & 255);
+  function decodeBody(body, cte, charset) {
+    let bytes;
+    cte = (cte || '').toLowerCase();
+    if (cte.includes('base64')) { try { bytes = bytesOf(atob(body.replace(/[^A-Za-z0-9+/=]/g, ''))); } catch (_) { bytes = bytesOf(body); } }
+    else if (cte.includes('quoted-printable')) {
+      bytes = bytesOf(body.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))));
+    } else bytes = bytesOf(body);
+    try { return new TextDecoder(charset || 'utf-8').decode(bytes); } catch (_) { return new TextDecoder('utf-8').decode(bytes); }
+  }
+  function htmlToText(html) {
+    html = html.replace(/<\/(td|th)>/gi, '\t').replace(/<\/(tr|p|div|h\d|li)>|<br\s*\/?>/gi, '\n');
+    return new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
+  }
+  function headerOf(head, name) {
+    const m = new RegExp('^' + name + ':\\s*(.*(?:\\r?\\n[ \\t].*)*)', 'im').exec(head);
+    return m ? m[1].replace(/\r?\n[ \t]+/g, ' ') : '';
+  }
+  function mimeTexts(raw, depth = 0) {
+    const cut = raw.search(/\r?\n\r?\n/);
+    if (cut < 0 || depth > 6) return [];
+    const head = raw.slice(0, cut), body = raw.slice(cut).replace(/^\r?\n\r?\n/, '');
+    const ctype = headerOf(head, 'Content-Type') || 'text/plain';
+    const bm = /boundary="?([^";]+)"?/i.exec(ctype);
+    if (/multipart\//i.test(ctype) && bm) {
+      return body.split('--' + bm[1]).slice(1).flatMap(part => mimeTexts(part.replace(/^\r?\n/, ''), depth + 1));
+    }
+    if (!/text\/(plain|html)/i.test(ctype)) return [];
+    const cs = (/charset="?([^";]+)"?/i.exec(ctype) || [])[1];
+    const txt = decodeBody(body, headerOf(head, 'Content-Transfer-Encoding'), cs);
+    return [/html/i.test(ctype) ? htmlToText(txt) : txt];
+  }
+  function parseMailFile(raw) {
+    const msgs = /^From /.test(raw) ? raw.split(/\r?\n(?=From \S)/) : [raw];
+    const out = [];
+    for (let m of msgs) {
+      m = m.replace(/^From [^\n]*\n/, '');
+      const cut = m.search(/\r?\n\r?\n/);
+      const head = cut > 0 ? m.slice(0, cut) : '';
+      const d = Date.parse(headerOf(head, 'Date'));
+      const meta = { date: isNaN(d) ? '' : new Date(d).toISOString() };
+      for (const t of mimeTexts(m)) out.push(...parseRecords(t, meta));
+    }
+    return out;
+  }
+
+  $('#impText').addEventListener('input', () => { $('#impGo').disabled = true; });
+  $('#impFile').addEventListener('change', () => { $('#impGo').disabled = true; $('#impResult').textContent = ''; });
+  $('#impRead').addEventListener('click', async () => {
+    const res = $('#impResult');
+    res.textContent = 'Lecture en cours…';
+    let recs = parseRecords($('#impText').value);
+    for (const file of $('#impFile').files) {
+      const raw = await new Promise(ok => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.readAsBinaryString(file); });
+      if (/\.json$/i.test(file.name)) { try { recs.push(...JSON.parse(new TextDecoder().decode(bytesOf(raw))).map(x => Object.assign({ _meta: {} }, x))); } catch (_) {} continue; }
+      recs.push(...parseMailFile(raw));
+    }
+    const byId = new Map();
+    for (const f of recs) {
+      const it = f['Référence'] ? toItem(f) : f;
+      if (!it.id) continue;
+      const prev = byId.get(it.id);
+      // garder la version la plus complète si le même email apparaît deux fois
+      if (!prev || Object.values(it).filter(Boolean).length > Object.values(prev).filter(Boolean).length) byId.set(it.id, it);
+    }
+    impItems = [...byId.values()];
+    const known = new Set(adminList.map(r => r.id));
+    const fresh = impItems.filter(it => !known.has(it.id));
+    if (!impItems.length) {
+      res.innerHTML = 'Aucune demande trouvée. Vérifiez que vous avez copié l\'email en entier (avec « Référence LNJ-… »).';
+      $('#impGo').disabled = true;
+      return;
+    }
+    res.innerHTML = `<b>${impItems.length} demande${impItems.length > 1 ? 's' : ''} trouvée${impItems.length > 1 ? 's' : ''}</b>`
+      + (impItems.length - fresh.length ? `, dont ${impItems.length - fresh.length} déjà dans l'admin` : '')
+      + `. ${fresh.length} à ajouter.`
+      + `<ul>${impItems.slice(0, 200).map(it => `<li>${esc(it.id)} · ${esc(it.name || '?')} · ${esc(it.car || '?')}${it.from ? ' · ' + frDate(it.from) : ''}${known.has(it.id) ? ' (déjà là)' : ''}</li>`).join('')}</ul>`;
+    $('#impGo').disabled = !fresh.length;
+  });
+  $('#impGo').addEventListener('click', async () => {
+    const go = $('#impGo');
+    go.disabled = true;
+    const items = impItems.map(({ _meta, ...x }) => x);
+    const r = await api('admin_import', { items });
+    if (!r.ok) { showToast(esc(r.error || 'Import impossible.')); go.disabled = false; if (/Session/.test(r.error || '')) { closeImport(); route('admin'); } return; }
+    showToast(`${r.added} ancienne${r.added > 1 ? 's' : ''} demande${r.added > 1 ? 's' : ''} ajoutée${r.added > 1 ? 's' : ''}${r.skipped ? ` (${r.skipped} déjà là)` : ''}.`);
+    $('#impText').value = '';
+    $('#impFile').value = '';
+    $('#impResult').textContent = '';
+    impItems = [];
+    closeImport();
+    loadAdmin(true);
+  });
 
   /* ---- export CSV ---- */
   $('#adminExport').addEventListener('click', () => {

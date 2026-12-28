@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800;900&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261230">
-<link rel="stylesheet" href="css/espace.css?v=20261230">
+<link rel="stylesheet" href="css/style.css?v=20261231">
+<link rel="stylesheet" href="css/espace.css?v=20261231">
 </head>
 <body class="page-espace">
 
@@ -229,6 +229,7 @@
             <span class="btn-fill"></span>
             <span class="btn-label"><span>Exporter en CSV</span><span aria-hidden="true">Exporter en CSV</span></span>
           </button>
+          <button class="btn-ghost" id="adminImport">Importer d'anciennes demandes</button>
           <button class="btn-ghost" id="adminPass">Changer le mot de passe</button>
           <button class="btn-ghost" id="adminBackup">Code de secours</button>
           <button class="btn-ghost" id="adminLogout">Déconnexion</button>
@@ -267,6 +268,29 @@
 
 </main>
 
+<!-- ============ MODALE IMPORT (anciennes demandes reçues par email) ============ -->
+<div class="modal" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle" hidden>
+  <div class="modal-backdrop" data-imp-close></div>
+  <div class="modal-card detail-card">
+    <button class="modal-close" data-imp-close aria-label="Fermer">✕</button>
+    <div class="modal-body">
+      <h3 class="modal-title" id="importTitle">Anciennes demandes</h3>
+      <p class="imp-help">Les demandes reçues par email avant l'espace admin. Deux façons&nbsp;:</p>
+      <ol class="imp-steps">
+        <li><b>Quelques emails</b>&nbsp;: ouvrez l'email de réservation dans Gmail, sélectionnez tout (Ctrl&nbsp;+&nbsp;A), copiez (Ctrl&nbsp;+&nbsp;C) et collez ci-dessous. Vous pouvez coller plusieurs emails à la suite.</li>
+        <li><b>Tous d'un coup</b>&nbsp;: choisissez le fichier <b>.mbox</b> téléchargé depuis Google Takeout (ou des fichiers .eml).</li>
+      </ol>
+      <textarea id="impText" class="imp-text" rows="7" placeholder="Collez ici le contenu des emails « Réservation LNJ-… »"></textarea>
+      <label class="imp-file"><span>Fichier Gmail (.mbox / .eml)<label class="imp-file"><input type="file" id="impFile" accept=".mbox,.eml,.txt,.json,message/rfc822" multiple> <span>Choisir un fichier .mbox / .eml</span></label>nbsp;:</span> <input type="file" id="impFile" accept=".mbox,.eml,.txt,.json,message/rfc822" multiple></label>
+      <p class="imp-result" id="impResult" aria-live="polite"></p>
+      <div class="d-actions">
+        <button class="btn-ghost" id="impRead">Lire les demandes</button>
+        <button class="btn-ghost ok" id="impGo" disabled>Importer</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ============ MODALE DÉTAIL ============ -->
 <div class="modal" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailTitle" hidden>
   <div class="modal-backdrop" id="detailBackdrop"></div>
@@ -278,6 +302,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script src="js/espace.js?v=20261230" defer></script>
+<script src="js/espace.js?v=20261231" defer></script>
 </body>
 </html>

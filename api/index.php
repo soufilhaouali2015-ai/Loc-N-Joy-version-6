@@ -94,8 +94,9 @@ function throttle_check(string $what, int $max, int $window, bool $perIp = true)
 
 /* ---------- entrée ---------- */
 function input() {
+  global $action;
   $raw = file_get_contents('php://input');
-  if (strlen($raw) > 20000) fail('Demande trop longue.', 413);
+  if (strlen($raw) > ($action === 'admin_import' ? 3000000 : 20000)) fail('Demande trop longue.', 413);
   $d = json_decode($raw ?: '{}', true);
   return is_array($d) ? $d : [];
 }
@@ -200,7 +201,8 @@ function masked_ip() {
 /* demandes restées sans réponse 3 h : refusées automatiquement */
 function expire_pending() {
   $now = time();
-  $late = fn($r) => ($r['status'] ?? '') === 'wait' && ($t = strtotime($r['createdAt'] ?? '')) && $now - $t >= PENDING_TTL;
+  // les anciennes demandes importées ne sont jamais refusées automatiquement
+  $late = fn($r) => ($r['status'] ?? '') === 'wait' && empty($r['imported']) && ($t = strtotime($r['createdAt'] ?? '')) && $now - $t >= PENDING_TTL;
   if (!array_filter(store_read('reservations'), $late)) return;
   store_update('reservations', function (&$list) use ($late) {
     foreach ($list as &$r) {
@@ -445,6 +447,48 @@ switch ($action) {
     });
     if (!$found) fail('Réservation introuvable.', 404);
     out(['ok' => true]);
+  }
+
+  /* anciennes demandes retrouvées dans les emails (collées ou fichier Gmail) */
+  case 'admin_import': {
+    need_admin();
+    $items = is_array($in['items'] ?? null) ? array_slice($in['items'], 0, 2000) : [];
+    if (!$items) fail('Aucune demande à importer.');
+    $now = time();
+    $clean = [];
+    foreach ($items as $x) {
+      if (!is_array($x)) continue;
+      $ref = strtoupper(str($x['id'] ?? '', 40));
+      if (!preg_match('/^[A-Z0-9-]{4,40}$/', $ref)) $ref = 'LNJ-IMP' . strtoupper(bin2hex(random_bytes(4)));
+      $t = strtotime((string)($x['createdAt'] ?? '')) ?: $now;
+      if ($t > $now) $t = $now;
+      $day = fn($v) => preg_match('/^\d{4}-\d{2}-\d{2}$/', $v = str($v, 10)) ? $v : '';
+      $hm = fn($v) => preg_match('/^\d{2}:\d{2}$/', $v = str($v, 5)) ? $v : '';
+      $clean[] = [
+        'id' => $ref, 'uid' => null,
+        'car' => str($x['car'] ?? '', 80), 'cat' => str($x['cat'] ?? '', 80),
+        'price' => (float)($x['price'] ?? 0), 'days' => (int)($x['days'] ?? 0), 'total' => (float)($x['total'] ?? 0),
+        'options' => array_slice(array_map(fn($o) => str($o, 80), is_array($x['options'] ?? null) ? $x['options'] : []), 0, 12),
+        'name' => str($x['name'] ?? '', 120), 'email' => strtolower(str($x['email'] ?? '', 160)), 'phone' => str($x['phone'] ?? '', 40),
+        'pickup' => str($x['pickup'] ?? '', 200), 'dropoff' => str($x['dropoff'] ?? '', 260),
+        'from' => $day($x['from'] ?? ''), 'fromTime' => $hm($x['fromTime'] ?? ''),
+        'to' => $day($x['to'] ?? ''), 'toTime' => $hm($x['toTime'] ?? ''),
+        'notes' => str($x['notes'] ?? '', 2000),
+        'status' => 'wait', 'imported' => true, 'importedAt' => date('c'),
+        'created' => date('Y-m-d', $t), 'createdAt' => date('c', $t),
+      ];
+    }
+    $res = store_update('reservations', function (&$list) use ($clean) {
+      $have = array_flip(array_column($list, 'id'));
+      $added = 0; $skipped = 0;
+      foreach ($clean as $r) {
+        if (isset($have[$r['id']])) { $skipped++; continue; }
+        $have[$r['id']] = 1; $list[] = $r; $added++;
+      }
+      usort($list, fn($a, $b) => strcmp($b['createdAt'] ?? '', $a['createdAt'] ?? ''));
+      return ['added' => $added, 'skipped' => $skipped];
+    });
+    out(['ok' => true] + $res);
   }
 
   case 'admin_delete': {
