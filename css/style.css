@@ -395,7 +395,8 @@ html { scrollbar-color: var(--beam) var(--night); scrollbar-width: thin; }
   border-top: 1px solid var(--line); padding-top: 3rem; }
 .stat b { display: block; font-family: var(--font-display); font-weight: 900; font-size: clamp(2.4rem, 5vw, 4rem);
   line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
-.stat b::after { content: attr(data-suffix); color: var(--beam-deep); }
+.stat b { white-space: nowrap; }
+.stat b::after { content: attr(data-suffix); color: var(--beam-deep); font-size: .55em; letter-spacing: 0; }
 .stat b::before { content: attr(data-prefix); color: var(--beam-deep); font-size: .45em; vertical-align: .9em; letter-spacing: 0; }
 .stat span { display: block; margin-top: .5rem; font-size: .8rem; letter-spacing: .1em; text-transform: uppercase; color: var(--grey); }
 @media (max-width: 800px) { .stats { grid-template-columns: repeat(2, 1fr); } }

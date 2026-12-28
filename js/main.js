@@ -530,32 +530,32 @@
       sil: 'car', c1: '#4A1220', c2: '#B03A52', stamp: '',
       chips: ['5 places', 'Essence', '140 ch'],
       specs: { Places: '5', 'Boîte': 'Automatique EDC', Carburant: 'Essence', Puissance: '140 ch', Coffre: '434 L', Consommation: '6,0 L/100', Caution: '800 €' } },
-    /* ---- citadines petit budget, sans caution ---- */
+    /* ---- citadines petit budget, caution 300 € ---- */
     { id: 'ds3', name: 'Citroën DS3', cat: 'citadine', catLabel: 'Citadine · Boîte manuelle', price: 50,
       imgs: ['01','02','03','04','05','06'].map(n => `images/citroen-ds3-hdi-112/${n}.jpg`),
-      sil: 'car', c1: '#3A1420', c2: '#7A8290', stamp: 'Sans caution',
+      sil: 'car', c1: '#3A1420', c2: '#7A8290', stamp: 'Caution 300 €', budget: true,
       chips: ['5 places', 'Diesel', '112 ch'],
-      specs: { Places: '5', 'Boîte': 'Manuelle 6 vitesses', Carburant: 'Diesel', Puissance: '112 ch', Coffre: '285 L', Consommation: '4,2 L/100', Caution: 'Sans caution' } },
+      specs: { Places: '5', 'Boîte': 'Manuelle 6 vitesses', Carburant: 'Diesel', Puissance: '112 ch', Coffre: '285 L', Consommation: '4,2 L/100', Caution: '300 €' } },
     { id: 'p208', name: 'Peugeot 208', cat: 'citadine', catLabel: 'Citadine · Boîte manuelle', price: 50,
       imgs: ['01','02','03','04','05'].map(n => `images/peugeot-208/${n}.jpg`),
-      sil: 'car', c1: '#0E1116', c2: '#4A5160', stamp: 'Sans caution',
+      sil: 'car', c1: '#0E1116', c2: '#4A5160', stamp: 'Caution 300 €', budget: true,
       chips: ['5 places', 'Essence', '82 ch'],
-      specs: { Places: '5', 'Boîte': 'Manuelle 5 vitesses', Carburant: 'Essence', Puissance: '82 ch', Coffre: '285 L', Consommation: '4,5 L/100', Caution: 'Sans caution' } },
+      specs: { Places: '5', 'Boîte': 'Manuelle 5 vitesses', Carburant: 'Essence', Puissance: '82 ch', Coffre: '285 L', Consommation: '4,5 L/100', Caution: '300 €' } },
     { id: 'twingo3', name: 'Twingo 3', cat: 'citadine', catLabel: 'Citadine · Boîte manuelle', price: 50,
       imgs: ['01','02','03','04','05'].map(n => `images/renault-twingo-3/${n}.jpg`),
-      sil: 'car', c1: '#121212', c2: '#B32630', stamp: 'Sans caution',
+      sil: 'car', c1: '#121212', c2: '#B32630', stamp: 'Caution 300 €', budget: true,
       chips: ['4 places', 'Essence', '69 ch'],
-      specs: { Places: '4', 'Boîte': 'Manuelle 5 vitesses', Carburant: 'Essence', Puissance: '69 ch', Coffre: '219 L', Consommation: '4,5 L/100', Caution: 'Sans caution' } },
+      specs: { Places: '4', 'Boîte': 'Manuelle 5 vitesses', Carburant: 'Essence', Puissance: '69 ch', Coffre: '219 L', Consommation: '4,5 L/100', Caution: '300 €' } },
     { id: 'fiat500', name: 'Fiat 500', cat: 'citadine', catLabel: 'Citadine · Boîte manuelle', price: 50,
       imgs: ['01','02','03','04'].map(n => `images/fiat-500/${n}.jpg`),
-      sil: 'car', c1: '#3B3833', c2: '#8C857A', stamp: 'Sans caution',
+      sil: 'car', c1: '#3B3833', c2: '#8C857A', stamp: 'Caution 300 €', budget: true,
       chips: ['4 places', 'Essence', '85 ch'],
-      specs: { Places: '4', 'Boîte': 'Manuelle 5 vitesses', Carburant: 'Essence', Puissance: '85 ch', Coffre: '185 L', Consommation: '4,0 L/100', Caution: 'Sans caution' } },
+      specs: { Places: '4', 'Boîte': 'Manuelle 5 vitesses', Carburant: 'Essence', Puissance: '85 ch', Coffre: '185 L', Consommation: '4,0 L/100', Caution: '300 €' } },
     { id: 'smart', name: 'Smart fortwo', cat: 'citadine', catLabel: 'Citadine · Boîte automatique', price: 50,
       imgs: ['01'].map(n => `images/smart-fortwo/${n}.jpg`),
-      sil: 'car', c1: '#2E3036', c2: '#9A9DA3', stamp: 'Sans caution',
+      sil: 'car', c1: '#2E3036', c2: '#9A9DA3', stamp: 'Caution 300 €', budget: true,
       chips: ['2 places', 'Essence', '61 ch'],
-      specs: { Places: '2', 'Boîte': 'Robotisée 6 vitesses', Carburant: 'Essence', Puissance: '61 ch', Coffre: '150 L', Consommation: '4,7 L/100', Caution: 'Sans caution' } },
+      specs: { Places: '2', 'Boîte': 'Robotisée 6 vitesses', Carburant: 'Essence', Puissance: '61 ch', Coffre: '150 L', Consommation: '4,7 L/100', Caution: '300 €' } },
   ];
 
   const fleetGrid = $('#fleetGrid');
@@ -563,20 +563,20 @@
   const byId = id => FLEET.find(v => v.id === id);
 
   /* ---- gammes, filtres et tri ---- */
-  const isBudget = v => v.specs.Caution === 'Sans caution';
+  const isBudget = v => v.budget === true;
   // une boîte robotisée (Smart) se conduit sans embrayage : elle compte comme automatique
   const isAuto = v => /^(Automatique|Robotisée)/.test(v.specs['Boîte']);
   const FILTERS = [
     ['all', 'Toutes', () => true],
     ['premium', 'Premium', v => !isBudget(v)],
-    ['budget', 'Sans caution', isBudget],
+    ['budget', 'Petit budget', isBudget],
     ['auto', 'Automatique', isAuto],
     ['manuelle', 'Manuelle', v => !isAuto(v)],
   ];
   const matches = (v, cat) => (FILTERS.find(f => f[0] === cat) || FILTERS[0])[2](v);
   const GROUPS = [
     { id: 'premium', num: '01', title: 'Citadine premium', sub: 'Boîte automatique · caution de 800 à 1 500 €', test: v => !isBudget(v) },
-    { id: 'budget', num: '02', title: 'Petit budget', sub: 'Boîte manuelle ou automatique · sans caution', test: isBudget },
+    { id: 'budget', num: '02', title: 'Petit budget', sub: 'Boîte manuelle ou automatique · caution de 300 €', test: isBudget },
   ];
   const priceRange = list => {
     const p = list.map(v => v.price), lo = Math.min(...p), hi = Math.max(...p);
@@ -681,7 +681,7 @@
     return `
       <article class="card" data-tilt data-id="${v.id}" data-cat="${v.cat}">
         <div class="card-media" style="--dur:${(3.8 + (i % 4) * 0.35).toFixed(2)}s">${mediaHTML(v, 'card')}
-          ${v.stamp ? `<span class="card-stamp${/V8|Légende|Sans caution/.test(v.stamp) ? ' red' : ''}">${v.stamp}</span>` : ''}
+          ${v.stamp ? `<span class="card-stamp${/V8|Légende|Caution 300/.test(v.stamp) ? ' red' : ''}">${v.stamp}</span>` : ''}
         </div>
         <div class="card-foot">
           <h4>${v.name}</h4>
@@ -893,7 +893,7 @@
   const extraNames = ids => EXTRAS.filter(x => ids.includes(x.id)).map(x => x.name);
   const extrasHTML = name => EXTRAS.map(x =>
     `<label><input type="checkbox" name="${name}" value="${x.id}"> <span>${esc(x.name)}</span> <em>${x.price ? `+${x.price}&nbsp;€${x.per === 'jour' ? '/j' : ''}` : 'Gratuit'}</em></label>`).join('');
-  const noCaution = v => v.specs.Caution === 'Sans caution';
+  const noCaution = v => v.budget === true;   // gamme petit budget (caution 300 €)
 
   const modal = $('#modal');
   const book = $('#book');
@@ -1037,7 +1037,7 @@
     const b = readBooking();
     const names = extraNames(b.extras);
     const rows = [
-      ['Véhicule', b.v ? `${b.v.name} · ${b.v.price} €/j${noCaution(b.v) ? ' · sans caution' : ''}` : 'À choisir'],
+      ['Véhicule', b.v ? `${b.v.name} · ${b.v.price} €/j · caution ${b.v.specs.Caution}` : 'À choisir'],
       ['Départ', placeLabel(b)],
       ['Retour', returnLabel(b)],
       ['Période', b.from && b.to && b.days ? `${fmtDT(b.from)} → ${fmtDT(b.to)}` : 'À choisir'],
@@ -1067,7 +1067,7 @@
     const carSel = $('#bk-car');
     const groups = [
       ['Citadine premium', FLEET.filter(v => !noCaution(v))],
-      ['Citadine petit budget · sans caution', FLEET.filter(noCaution)],
+      ['Citadine petit budget · caution 300 €', FLEET.filter(noCaution)],
     ];
     carSel.innerHTML = '<option value="">Choisissez un véhicule</option>' + groups.filter(g => g[1].length).map(([label, list]) =>
       `<optgroup label="${label}">${list.map(v => `<option value="${v.id}">${esc(v.name)} · ${v.price} €/j</option>`).join('')}</optgroup>`).join('');
@@ -1156,7 +1156,7 @@
       const fields = {
         'Référence': ref,
         'Véhicule': `${b.v.name} (${b.v.price} €/j)`,
-        'Gamme': noCaution(b.v) ? 'Citadine petit budget · sans caution' : `Citadine premium · caution ${b.v.specs.Caution}`,
+        'Gamme': noCaution(b.v) ? `Citadine petit budget · caution ${b.v.specs.Caution}` : `Citadine premium · caution ${b.v.specs.Caution}`,
         'Lieu de départ': b.place === 'livraison' ? 'Livraison' : AGENCY,
         'Adresse de livraison': b.place === 'livraison' ? b.address : '—',
         'Lieu de retour': returnLabel(b),
