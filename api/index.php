@@ -115,7 +115,8 @@ function start_session() {
   session_set_cookie_params(['lifetime' => CLIENT_TTL, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
   session_start();
 }
-function admin_gen() { return (int)(store_read('admin')['gen'] ?? 0); }
+// change quand le mot de passe change (admin ou config.php) : les autres appareils sont déconnectés
+function admin_gen() { return (int)(store_read('admin')['gen'] ?? 0) * 1000003 + crc32(ADMIN_INITIAL_HASH); }
 function is_admin() {
   if (empty($_SESSION['admin_at'])) return false;
   $now = time();
@@ -220,7 +221,8 @@ function current_user() {
 function public_user(array $u) { return ['name' => $u['name'], 'email' => $u['email'], 'phone' => $u['phone'] ?? '', 'created' => $u['created'] ?? '']; }
 function admin_hash() {
   $a = store_read('admin');
-  return $a['hash'] ?? ADMIN_INITIAL_HASH;
+  // un mot de passe changé dans l'admin ne compte que tant que config.php n'a pas changé
+  return (!empty($a['hash']) && ($a['base'] ?? '') === ADMIN_INITIAL_HASH) ? $a['hash'] : ADMIN_INITIAL_HASH;
 }
 
 /* ---------- protections des requêtes ---------- */
@@ -462,10 +464,11 @@ switch ($action) {
     if (!password_verify($old, admin_hash())) { throttle('admin-fail', 1000, 900); fail('Mot de passe actuel incorrect.', 401); }
     if (strlen($new) < 10 || strlen($new) > 200) fail('Le nouveau mot de passe doit faire au moins 10 caractères.');
     $gen = store_update('admin', function (&$a) use ($new) {
-      $a['hash'] = password_hash($new, PASSWORD_DEFAULT);
+      $a['hash'] = password_hash($new, PASSWORD_BCRYPT, ['cost' => 12]);
+      $a['base'] = ADMIN_INITIAL_HASH;
       $a['gen'] = (int)($a['gen'] ?? 0) + 1;
-      return $a['gen'];
     });
+    $gen = admin_gen();
     $_SESSION['admin_gen'] = $gen;   // cet appareil reste connecté, les autres sont déconnectés
     out(['ok' => true]);
   }
